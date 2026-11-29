@@ -1,25 +1,35 @@
 /**
- * El test inicial de Sereno: en vez de rellenar formularios, unas cuantas frases
- * con las que te identificas (o no) y cuatro preguntas rápidas. Con eso sacamos tu
- * perfil, dónde «cojeas» y ajustamos tu plan. Cada respuesta trae un dato curioso.
+ * El test inicial de Sereno: 6 preguntas rápidas. Cada respuesta te devuelve algo sobre TI
+ * (no un dato genérico) y con todo sacamos tu perfil, tus valores y tu plan.
  */
 import type { AppState, CategoryId, Profile, ValueGoal } from '../types';
 import type { NewTaskInput } from './scheduler';
 import { AFICION_SUGGESTIONS, spreadHobbies, type RecurringSuggestion } from './suggestions';
 import { RECHARGE_TASK } from './mind';
+import { detectCategory, estimateMinutes, parseQuick } from './parse';
+import { addDays, todayKey } from './time';
 import type { IconName } from '../components/Icons';
 
 export type Dim = 'foco' | 'culpa' | 'ocio' | 'constancia' | 'energia' | 'yo';
+export type Priority = 'familia' | 'aficiones' | 'proyecto' | 'yo';
 
-export interface Curiosity {
+/** Lo que le decimos a la persona justo después de responder (sobre ella) */
+export interface Insight {
+  title: string;
   text: string;
-  source: string;
+  /** referencia, si el comentario se apoya en un estudio */
+  source?: string;
+  /** es un punto fuerte (se celebra) o algo en lo que ayudaremos */
+  good?: boolean;
 }
 
 export interface QuizOption {
   label: string;
-  /** cuánto apunta cada respuesta a cada «cojera» (0..1) */
   dims: Partial<Record<Dim, number>>;
+  insight: Insight;
+  /** frase para explicar su perfil («porque…») */
+  reason?: string;
+  priority?: Priority;
 }
 
 export interface Question {
@@ -28,191 +38,227 @@ export interface Question {
   kicker: string;
   text: string;
   options: QuizOption[];
-  fact: Curiosity;
 }
 
-/** 8 situaciones (las 2 últimas preguntas son tus prioridades y tus aficiones) */
 export const QUESTIONS: Question[] = [
   {
     id: 'tarde',
     icon: 'sunrise',
     kicker: 'Imagina',
-    text: 'Te cancelan un plan y tienes una tarde libre inesperada. ¿Qué es lo más probable?',
+    text: 'Te cancelan un plan y tienes la tarde libre. ¿Qué es lo más probable?',
     options: [
-      { label: 'Adelanto trabajo o pendientes', dims: { ocio: 0.8, yo: 0.6 } },
-      { label: 'Hago algo que me encanta', dims: {} },
-      { label: 'Miro el móvil y se me pasa la tarde', dims: { foco: 1, energia: 0.3 } },
-      { label: 'Me tumbo: estoy agotado/a', dims: { energia: 1 } },
+      {
+        label: 'Adelanto trabajo o pendientes',
+        dims: { ocio: 0.8, yo: 0.6 },
+        reason: 'Usas tu tiempo libre para adelantar pendientes',
+        insight: {
+          title: 'Tu tiempo libre se lo come la lista de pendientes',
+          text: 'Te reservaré ratos que no se negocian. Desconectar de verdad te da más energía al día siguiente.',
+          source: 'Sonnentag y Fritz, recuperación psicológica',
+        },
+      },
+      {
+        label: 'Algo que me encanta',
+        dims: {},
+        insight: {
+          title: '¡Sabes disfrutar!',
+          text: 'Lo vamos a proteger: mientras haces algo que disfrutas, el estrés baja un 34 %.',
+          source: 'Zawadzki et al., 2015',
+          good: true,
+        },
+      },
+      {
+        label: 'Miro el móvil y se me pasa',
+        dims: { foco: 1, energia: 0.3 },
+        reason: 'Tus ratos libres se van en el móvil',
+        insight: { title: 'El móvil te roba las tardes', text: 'Es lo más común. Te propondré planes concretos para tus huecos, así no se los lleva la pantalla.' },
+      },
+      {
+        label: 'Me tumbo: estoy agotado/a',
+        dims: { energia: 1 },
+        reason: 'Llegas agotado/a a tus ratos libres',
+        insight: { title: 'Llegas sin batería', text: 'Ajustaré lo que te propongo a tu energía de cada día y protegeré tu descanso.' },
+      },
     ],
-    fact: {
-      text: 'Mientras hacían algo de ocio que disfrutaban, las personas de un estudio se sentían un 34 % menos estresadas y un 18 % menos tristes.',
-      source: 'Zawadzki et al., 2015 (Psychosomatic Medicine)',
-    },
-  },
-  {
-    id: 'abandonar',
-    icon: 'proyectos',
-    kicker: '¿Alguna vez…?',
-    text: '¿Alguna vez has dejado a medias un proyecto que te ilusionaba?',
-    options: [
-      { label: 'Varias veces, me pasa a menudo', dims: { constancia: 1 } },
-      { label: 'Alguna, cuando se complicó', dims: { constancia: 0.5 } },
-      { label: 'Casi nunca, termino lo que empiezo', dims: {} },
-    ],
-    fact: {
-      text: 'Las tareas a medias se quedan rondando la cabeza (efecto Zeigarnik). Basta con apuntar un plan concreto para terminarlas para que dejen de ocupar espacio mental.',
-      source: 'Masicampo y Baumeister, 2011',
-    },
   },
   {
     id: 'mensaje',
     icon: 'phone',
     kicker: 'Situación',
-    text: 'Estás cenando con los tuyos y te llega un mensaje del trabajo. ¿Qué haces?',
+    text: 'Estás cenando con los tuyos y te llega un mensaje del trabajo.',
     options: [
-      { label: 'Contesto ya, si no me quedo intranquilo/a', dims: { culpa: 1, foco: 0.3 } },
-      { label: 'Lo miro, pero respondo luego', dims: { culpa: 0.5 } },
-      { label: 'Ni lo miro: ahora toca estar aquí', dims: {} },
+      {
+        label: 'Contesto ya, si no me quedo intranquilo/a',
+        dims: { culpa: 1, foco: 0.3 },
+        reason: 'Contestas al trabajo incluso cenando con los tuyos',
+        insight: {
+          title: 'Te cuesta desconectar del trabajo',
+          text: 'Marcaremos límites claros: quien separa «ahora trabajo, ahora familia» siente menos culpa y menos conflicto.',
+          source: 'Ellen Kossek, gestión de límites',
+        },
+      },
+      {
+        label: 'Lo miro, pero respondo luego',
+        dims: { culpa: 0.5 },
+        reason: 'El trabajo se cuela en tus ratos con los tuyos',
+        insight: { title: 'Desconectas a medias', text: 'Vas por buen camino. Te ayudaré a que esos momentos sean solo para los tuyos.' },
+      },
+      {
+        label: 'Ni lo miro: ahora toca estar aquí',
+        dims: {},
+        insight: { title: '¡Sabes poner límites!', text: 'Eso vale oro. Lo usaremos también para proteger tu tiempo de foco.', good: true },
+      },
     ],
-    fact: {
-      text: 'Las personas que marcan límites claros («ahora trabajo, ahora familia») sienten menos conflicto entre ambas cosas. La culpa baja cuando cada cosa tiene su hueco.',
-      source: 'Investigación de Ellen Kossek sobre gestión de límites',
-    },
+  },
+  {
+    id: 'abandonar',
+    icon: 'proyectos',
+    kicker: '¿Alguna vez…?',
+    text: '¿Has dejado a medias algún proyecto que te ilusionaba?',
+    options: [
+      {
+        label: 'Varias veces',
+        dims: { constancia: 1 },
+        reason: 'Dejas a medias proyectos que te ilusionan',
+        insight: {
+          title: 'Arrancas con fuerza, te cuesta rematar',
+          text: 'Partiremos tus proyectos en sesiones cortas con el siguiente paso siempre claro. Tener un plan concreto libera la mente.',
+          source: 'Masicampo y Baumeister, 2011',
+        },
+      },
+      {
+        label: 'Alguna vez, cuando se complicó',
+        dims: { constancia: 0.5 },
+        reason: 'Algún proyecto se te atasca cuando se complica',
+        insight: { title: 'Te frenas cuando se complica', text: 'Si algo se atasca, lo recoloco sin que pierdas el hilo ni el ánimo.' },
+      },
+      {
+        label: 'Casi nunca',
+        dims: {},
+        insight: { title: '¡Eres constante!', text: 'Con esa constancia podemos ir a por objetivos más grandes.', good: true },
+      },
+    ],
   },
   {
     id: 'bateria',
     icon: 'moon',
     kicker: 'Sé sincero/a',
-    text: 'Si tu energía a las nueve de la noche fuera una batería, estaría…',
+    text: 'A las nueve de la noche, tu energía está…',
     options: [
-      { label: 'En rojo: solo quiero sofá', dims: { energia: 1 } },
-      { label: 'A medias', dims: { energia: 0.5 } },
-      { label: 'Bien, aún me quedan ganas', dims: {} },
+      {
+        label: 'En rojo: solo quiero sofá',
+        dims: { energia: 1 },
+        reason: 'Llegas a la noche sin energía',
+        insight: {
+          title: 'Tu batería se agota pronto',
+          text: 'Protegeré tu descanso y te propondré menos cosas los días flojos. Dormir poco dos semanas afecta como una noche en vela.',
+          source: 'Van Dongen et al., 2003',
+        },
+      },
+      {
+        label: 'A medias',
+        dims: { energia: 0.5 },
+        reason: 'Tu energía flojea al final del día',
+        insight: { title: 'Energía justa', text: 'Pondré lo importante en tus mejores horas, con pausas cortas para recargar.' },
+      },
+      {
+        label: 'Bien, aún me quedan ganas',
+        dims: {},
+        insight: { title: '¡Buena energía!', text: 'Aprovecharemos tus tardes para lo que te ilusiona.', good: true },
+      },
     ],
-    fact: {
-      text: 'Dormir 6 horas durante dos semanas deteriora la atención tanto como pasar una noche entera sin dormir… y quien lo vive cree que está bien.',
-      source: 'Van Dongen et al., 2003 (Sleep)',
-    },
   },
   {
     id: 'movil',
     icon: 'clock',
     kicker: 'Haz memoria',
-    text: 'Te sientas a concentrarte en algo importante. ¿Cuánto tardas en mirar el móvil?',
+    text: 'Te pones con algo importante. ¿Cuánto tardas en mirar el móvil?',
     options: [
-      { label: 'Menos de 5 minutos', dims: { foco: 1 } },
-      { label: 'Unos 20 minutos', dims: { foco: 0.5 } },
-      { label: 'Aguanto una hora o más', dims: {} },
+      {
+        label: 'Menos de 5 minutos',
+        dims: { foco: 1 },
+        reason: 'Miras el móvil a los pocos minutos de concentrarte',
+        insight: {
+          title: 'Tu atención se escapa enseguida',
+          text: 'Tras cada interrupción se tarda unos 23 minutos en volver del todo. Tu coach te preparará antes de cada bloque de foco.',
+          source: 'Gloria Mark, Universidad de California',
+        },
+      },
+      {
+        label: 'Unos 20 minutos',
+        dims: { foco: 0.5 },
+        reason: 'Tu concentración aguanta unos 20 minutos',
+        insight: { title: 'Te concentras, con fugas', text: 'Bloques algo más cortos y una pausa a tiempo te harán rendir más.' },
+      },
+      {
+        label: 'Aguanto una hora o más',
+        dims: {},
+        insight: { title: '¡Gran concentración!', text: 'La pondremos al servicio de lo que más te importa.', good: true },
+      },
     ],
-    fact: {
-      text: 'Después de una interrupción se tarda de media unos 23 minutos en volver del todo a lo que estabas haciendo.',
-      source: 'Gloria Mark, Universidad de California',
-    },
   },
   {
-    id: 'placer',
-    icon: 'autocuidado',
-    kicker: 'Haz memoria',
-    text: '¿Cuándo fue la última vez que hiciste algo solo por placer, sin sentirte culpable?',
+    id: 'prioridad',
+    icon: 'star',
+    kicker: 'Si pudieras…',
+    text: 'Si tuvieras 5 horas más cada semana, ¿para qué serían?',
     options: [
-      { label: 'Esta misma semana', dims: {} },
-      { label: 'Hace unas semanas', dims: { ocio: 0.5, yo: 0.5 } },
-      { label: 'Ni me acuerdo', dims: { ocio: 1, yo: 1 } },
+      {
+        label: 'Mi familia o mi pareja',
+        priority: 'familia',
+        dims: { culpa: 0.6 },
+        reason: 'Si tuvieras más tiempo, sería para los tuyos',
+        insight: {
+          title: 'Lo primero, tu gente',
+          text: 'Reservaré tiempo de calidad con los tuyos. La calidad pesa más que la cantidad.',
+          source: 'Milkie, Nomaguchi y Denny, 2015',
+        },
+      },
+      {
+        label: 'Lo que me gusta hacer',
+        priority: 'aficiones',
+        dims: { ocio: 0.6 },
+        reason: 'Echas de menos tiempo para lo que te gusta',
+        insight: { title: 'Quieres volver a disfrutar', text: 'Tus aficiones tendrán hueco fijo cada semana, como cualquier cita.' },
+      },
+      {
+        label: 'Un proyecto que llevo tiempo posponiendo',
+        priority: 'proyecto',
+        dims: { constancia: 0.4 },
+        reason: 'Tienes un proyecto que llevas tiempo posponiendo',
+        insight: {
+          title: 'Tienes algo importante pendiente',
+          text: 'Decidir cuándo y dónde lo harás lo cambia todo: el 62 % lo termina, frente al 22 %.',
+          source: 'Gollwitzer y Brandstätter, 1997',
+        },
+      },
+      {
+        label: 'Para mí: descansar, moverme',
+        priority: 'yo',
+        dims: { yo: 0.6 },
+        reason: 'Necesitas más tiempo para ti',
+        insight: { title: 'Necesitas tiempo para ti', text: 'Bloquearé ratos para descansar, moverte y cuidarte. Sin culpa.' },
+      },
     ],
-    fact: {
-      text: 'No hace falta mucho: 20 minutos en un entorno natural bajan de forma notable el cortisol, la hormona del estrés.',
-      source: 'Hunter, Gillespie y Chen, 2019 (Frontiers in Psychology)',
-    },
-  },
-  {
-    id: 'manana',
-    icon: 'calendar',
-    kicker: 'Imagina',
-    text: 'Piensas en tu agenda de mañana. ¿Qué sientes primero?',
-    options: [
-      { label: 'Ilusión: sé lo que toca', dims: {} },
-      { label: 'Agobio: no me va a dar la vida', dims: { energia: 0.5, culpa: 0.3 } },
-      { label: 'Niebla: ni idea de qué toca', dims: { foco: 0.5, constancia: 0.6 } },
-    ],
-    fact: {
-      text: 'No es falta de tiempo: casi todos calculamos mal. En un estudio, los estudiantes creían que acabarían su trabajo en 34 días y tardaron 55. Se llama «falacia de la planificación».',
-      source: 'Buehler, Griffin y Ross, 1994',
-    },
-  },
-  {
-    id: 'favor',
-    icon: 'social',
-    kicker: 'Situación',
-    text: 'Vas justo de tiempo y alguien te pide un favor. Normalmente…',
-    options: [
-      { label: 'Digo que sí, aunque me pese', dims: { yo: 1, culpa: 0.4 } },
-      { label: 'Depende de quién sea', dims: { yo: 0.5 } },
-      { label: 'Sé decir que no sin problema', dims: {} },
-    ],
-    fact: {
-      text: 'Decir «yo no hago eso» funciona mejor que «no puedo»: en un estudio, el 64 % mantuvo su decisión frente al 39 %.',
-      source: 'Patrick y Hagtvedt, 2012 (Journal of Consumer Research)',
-    },
   },
 ];
-
-export type Priority = 'familia' | 'aficiones' | 'proyecto' | 'yo';
-
-export const PRIORITIES: { id: Priority; label: string; icon: IconName; fact: Curiosity }[] = [
-  {
-    id: 'familia',
-    label: 'Mi familia o mi pareja',
-    icon: 'familia',
-    fact: {
-      text: 'La calidad pesa más que la cantidad: en un estudio con más de 1.600 familias, el número de horas de las madres con sus hijos no predijo cómo les iba a los niños; el tiempo de calidad, sí.',
-      source: 'Milkie, Nomaguchi y Denny, 2015',
-    },
-  },
-  {
-    id: 'aficiones',
-    label: 'Lo que me gusta hacer',
-    icon: 'aficiones',
-    fact: {
-      text: 'Aprender algo nuevo y exigente como afición (fotografía, un instrumento…) mejoró la memoria de adultos en solo tres meses.',
-      source: 'Park et al., 2014 (Psychological Science)',
-    },
-  },
-  {
-    id: 'proyecto',
-    label: 'Un proyecto que llevo tiempo posponiendo',
-    icon: 'proyectos',
-    fact: {
-      text: 'Decidir cuándo y dónde lo harás marca la diferencia: el 62 % de quienes lo decidieron acabaron la tarea, frente al 22 % de quienes no.',
-      source: 'Gollwitzer y Brandstätter, 1997',
-    },
-  },
-  {
-    id: 'yo',
-    label: 'A mí: descansar, deporte, cuidarme',
-    icon: 'bienestar',
-    fact: {
-      text: 'Desconectar de verdad en tu tiempo libre se asocia a más energía y mejor rendimiento al día siguiente.',
-      source: 'Sonnentag y Fritz, sobre recuperación psicológica',
-    },
-  },
-];
-
-/** Dato curioso al terminar */
-export const SCHEDULE_FACT: Curiosity = {
-  text: 'Curioso: las ideas creativas surgen más fácilmente en tu hora menos buena del día, cuando tu mente filtra menos.',
-  source: 'Wieth y Zacks, 2011 (Thinking & Reasoning)',
-};
 
 export interface QuizAnswers {
   name: string;
-  /** respuesta elegida en cada situación (índice de la opción) */
+  /** opción elegida en cada pregunta */
   picks: Record<string, number>;
-  /** a qué dedicaría 5 horas más a la semana */
-  priority?: Priority;
+  /** escrito con sus palabras */
+  project?: string;
   hobbies: string[];
-  project?: { title: string; minutes: number; deadline?: string };
+  pending: string[];
   routine: Pick<Profile, 'wake' | 'bed' | 'works' | 'workStart' | 'workEnd' | 'chronotype'>;
 }
+
+export const priorityOf = (a: QuizAnswers): Priority | undefined => {
+  const q = QUESTIONS.find((x) => x.id === 'prioridad')!;
+  const k = a.picks.prioridad;
+  return k == null ? undefined : q.options[k]?.priority;
+};
 
 export interface Persona {
   id: Dim | 'equilibrio';
@@ -314,9 +360,8 @@ export const DIM_LABEL: Record<Dim, string> = {
   yo: 'Tiempo para ti',
 };
 
-/** Puntúa cada dimensión de 0 (bien) a 1 (aquí cojeas) */
+/** Puntúa cada dimensión de 0 (bien) a 1 (aquí cojeas): lo que suman tus respuestas sobre lo máximo posible */
 export function scoreDims(a: QuizAnswers): Record<Dim, number> {
-  // cada dimensión: lo que suman tus respuestas sobre lo máximo que podían sumar
   const got: Record<Dim, number> = { foco: 0, culpa: 0, ocio: 0, constancia: 0, energia: 0, yo: 0 };
   const max: Record<Dim, number> = { foco: 0, culpa: 0, ocio: 0, constancia: 0, energia: 0, yo: 0 };
   for (const q of QUESTIONS) {
@@ -329,15 +374,19 @@ export function scoreDims(a: QuizAnswers): Record<Dim, number> {
       got[d] += q.options[pick]?.dims[d] ?? 0;
     }
   }
-  const prio: Partial<Record<Priority, Dim>> = { familia: 'culpa', aficiones: 'ocio', yo: 'yo' };
-  for (const [p, d] of Object.entries(prio) as [Priority, Dim][]) {
-    if (!a.priority) break;
-    max[d] += 0.6;
-    if (a.priority === p) got[d] += 0.6;
-  }
   const out = {} as Record<Dim, number>;
   for (const k of Object.keys(got) as Dim[]) out[k] = max[k] ? Math.min(1, got[k] / max[k]) : 0;
   return out;
+}
+
+/** Las frases de sus respuestas que explican su perfil */
+export function reasonsFor(a: QuizAnswers, dims: Dim[]): string[] {
+  const chosen = QUESTIONS.map((q) => (a.picks[q.id] != null ? q.options[a.picks[q.id]] : undefined)).filter((o): o is QuizOption => !!o?.reason);
+  const weight = (o: QuizOption) => Math.max(0, ...dims.map((d, k) => (o.dims[d] ?? 0) * (dims.length - k)));
+  return chosen
+    .sort((x, y) => weight(y) - weight(x))
+    .slice(0, 3)
+    .map((o) => o.reason!);
 }
 
 export function personaFor(a: QuizAnswers): Persona {
@@ -346,109 +395,132 @@ export function personaFor(a: QuizAnswers): Persona {
   const top = scores[ranked[0]] >= 0.5 ? ranked[0] : 'equilibrio';
   const base = PERSONAS[top];
   const help = [...base.help];
-  // un apoyo extra por la segunda cosa donde más cojea
-  const second = ranked.find((d) => d !== top && scores[d] >= 0.5);
-  if (second) help.push(PERSONAS[second].help[0]);
+  // el cuarto punto: lo segundo donde más cojea, o el coach
+  const second = ranked.find((d) => d !== top && scores[d] >= 0.4);
+  help.push(second ? PERSONAS[second].help[0] : { icon: 'spark', text: 'Tu coach combinará tus tareas para que rindas más con el mismo tiempo.' });
   return { ...base, scores, help: help.slice(0, 4) };
 }
 
+export interface ValueLine {
+  area: ValueGoal['area'];
+  hours: number;
+  why: string;
+  boosted: boolean;
+}
 
 export interface QuizPlan {
   profile: Partial<Profile>;
   tasks: NewTaskInput[];
   values: ValueGoal[];
+  /** valores explicados («porque…») */
+  valueLines: ValueLine[];
   persona: Persona;
-  /** frases para la pantalla final («He ajustado…») */
-  adjustments: { icon: IconName; text: string }[];
+  /** por qué ese perfil (sacado de sus respuestas) */
+  reasons: string[];
+  /** lo que ya está preparado en su plan */
+  prepared: { icon: IconName; category: CategoryId; title: string; detail: string }[];
 }
 
-/** Convierte las respuestas en tu plan: valores, hábitos, aficiones y proyecto */
-export function planFromQuiz(a: QuizAnswers): QuizPlan {
+/** Convierte las respuestas en tu plan: valores explicados, proyecto, aficiones y pendientes */
+export function planFromQuiz(a: QuizAnswers, today = todayKey()): QuizPlan {
   const persona = personaFor(a);
   const s = persona.scores;
-  const values: ValueGoal[] = [];
-  const adjustments: QuizPlan['adjustments'] = [];
+  const prio = priorityOf(a);
+  const lines: ValueLine[] = [];
   const tasks: NewTaskInput[] = [];
-  const goal = (area: CategoryId, hours: number, per: 'semana' | 'mes' = 'semana') => {
-    values.push({ area: area as ValueGoal['area'], hours: Math.round(hours * 2) / 2, per });
-  };
+  const prepared: QuizPlan['prepared'] = [];
+  const line = (area: ValueGoal['area'], hours: number, why: string, boosted = false) => lines.push({ area, hours: Math.round(hours * 2) / 2, why, boosted });
 
-  // familia: más horas si es su prioridad o si siente que no llega
-  const famNow = 4;
-  const famMult = a.priority === 'familia' ? 1.5 : s.culpa >= 0.5 ? 1.25 : 1;
-  const fam = Math.max(2, Math.round(famNow * famMult));
-  goal('familia', fam);
-  if (famMult > 1) adjustments.push({ icon: 'familia', text: `Familia: de unas ${famNow} h a ${fam} h a la semana, reservadas como citas.` });
-
-  // tiempo para ti
-  const me = 2 + (s.yo >= 0.5 ? 1 : 0) + (a.priority === 'yo' ? 1 : 0);
-  goal('autocuidado', me);
-  if (me > 2) adjustments.push({ icon: 'autocuidado', text: `${me} h a la semana solo para ti, aunque sea en ratos cortos.` });
-
-  // bienestar y vida social, siempre presentes
-  goal('bienestar', s.energia >= 0.5 || a.priority === 'yo' ? 3 : 2.5);
-  goal('social', 2);
-  goal('pareja', 2);
-
-  // aficiones elegidas, con las horas repartidas
-  const hobbyHours = 2.5 + (s.ocio >= 0.5 ? 1.5 : 0) + (a.priority === 'aficiones' ? 1 : 0);
-  goal('aficiones', hobbyHours);
-  const picked: RecurringSuggestion[] = a.hobbies.map(
-    (h) => AFICION_SUGGESTIONS.find((x) => x.title === h) ?? { title: h, icon: '', category: 'aficiones', minutes: 60, times: 1, timeOfDay: 'cualquiera' },
+  // familia
+  const famBoost = prio === 'familia' ? 1.5 : s.culpa >= 0.5 ? 1.25 : 1;
+  line(
+    'familia',
+    Math.round(4 * famBoost),
+    prio === 'familia' ? 'es a lo que más tiempo quieres dar' : s.culpa >= 0.5 ? 'para que estés con los tuyos sin culpa' : 'para no descuidar a los tuyos',
+    famBoost > 1,
   );
-  const hobbies = spreadHobbies(picked, hobbyHours * 60);
-  for (const h of hobbies)
-    tasks.push({ title: h.title, category: 'aficiones', kind: 'habito', totalMinutes: h.minutes, timesPerWeek: h.times, timeOfDay: h.timeOfDay, dayType: h.dayType });
-  if (hobbies.length) adjustments.push({ icon: 'aficiones', text: `${hobbies.map((h) => h.title).join(', ')}: ${hobbyHours} h a la semana repartidas en tus ratos libres.` });
-
+  // tiempo para ti
+  const me = 2 + (s.yo >= 0.5 ? 1 : 0) + (prio === 'yo' ? 1 : 0);
+  line('autocuidado', me, me > 2 ? 'eres quien menos tiempo se dedica' : 'un rato para ti cada semana', me > 2);
+  // bienestar
+  const wb = s.energia >= 0.5 || prio === 'yo' ? 3 : 2;
+  line('bienestar', wb, s.energia >= 0.5 ? 'para recargar tu energía' : 'para que el cuerpo acompañe', wb > 2);
+  // aficiones
+  const hobbyHours = 2 + (s.ocio >= 0.5 ? 1.5 : 0) + (prio === 'aficiones' ? 1 : 0);
+  line('aficiones', hobbyHours, hobbyHours > 2 ? 'lo que te gusta siempre se queda para después' : 'para seguir disfrutando', hobbyHours > 2);
   // proyecto
-  if (a.project?.title) {
-    goal('proyectos', Math.max(2, Math.round(a.project.minutes / 60 / 4)));
+  const project = a.project?.trim();
+  let projectMinutes = 0;
+  if (project) {
+    const q = parseQuick(project, today);
+    projectMinutes = q.totalMinutes ?? 20 * 60;
+    const title = q.title || project;
+    line('proyectos', Math.max(2, Math.round(projectMinutes / 60 / 6)), `para avanzar en «${title}» sin agobios`, true);
     tasks.push({
-      title: a.project.title,
-      category: 'proyectos',
+      title,
+      category: q.category && ['proyectos', 'trabajo', 'aficiones'].includes(q.category) ? q.category : 'proyectos',
       kind: 'flexible',
-      totalMinutes: a.project.minutes,
+      totalMinutes: projectMinutes,
       sessionMinutes: s.constancia >= 0.5 ? 45 : 60,
-      deadline: a.project.deadline,
+      deadline: q.deadline,
       isProject: true,
     });
-    adjustments.push({
-      icon: 'proyectos',
-      text: `«${a.project.title}» en sesiones de ${s.constancia >= 0.5 ? '45 min (cortas, para no perder fuelle)' : '1 h'}, en tus mejores horas.`,
+    prepared.push({ icon: 'proyectos', category: 'proyectos', title, detail: `sesiones de ${s.constancia >= 0.5 ? '45 min' : '1 h'} en tus mejores horas` });
+  }
+  line('social', 2, 'para no perder el contacto con los tuyos');
+  line('pareja', 2, 'tiempo de calidad en pareja');
+
+  // aficiones con sus palabras
+  const picked: RecurringSuggestion[] = a.hobbies
+    .map((h) => h.trim())
+    .filter(Boolean)
+    .map((h) => {
+      const known = AFICION_SUGGESTIONS.find((x) => x.title.toLowerCase() === h.toLowerCase());
+      if (known) return known;
+      const cat = detectCategory(h) ?? 'aficiones';
+      return { title: h.charAt(0).toUpperCase() + h.slice(1), icon: '', category: cat, minutes: 60, times: 1, timeOfDay: 'cualquiera' as const };
     });
+  for (const h of spreadHobbies(picked, hobbyHours * 60)) {
+    tasks.push({ title: h.title, category: h.category, kind: 'habito', totalMinutes: h.minutes, timesPerWeek: h.times, timeOfDay: h.timeOfDay, dayType: h.dayType });
+    prepared.push({ icon: 'aficiones', category: h.category, title: h.title, detail: `${h.times}× por semana` });
+  }
+
+  // pendientes con sus palabras: los coloco esta semana
+  for (const raw of a.pending.map((x) => x.trim()).filter(Boolean)) {
+    const q = parseQuick(raw, today);
+    const title = q.title || raw;
+    const category = q.category ?? detectCategory(raw) ?? 'gestiones';
+    const minutes = q.totalMinutes ?? estimateMinutes(title, category).minutes;
+    tasks.push({ title, category, kind: 'flexible', totalMinutes: minutes, sessionMinutes: Math.min(60, minutes), deadline: q.deadline ?? addDays(today, 6) });
+    prepared.push({ icon: 'check', category, title, detail: 'esta semana' });
   }
 
   // apoyos según dónde cojea
-  if (s.foco >= 0.5 || a.project?.title) {
-    tasks.push({ title: 'Moverme / ejercicio', category: 'bienestar', kind: 'habito', totalMinutes: 20, timesPerWeek: 3 });
-    adjustments.push({ icon: 'run', text: '20 min de movimiento 3 veces por semana, que el coach colocará justo antes de tu foco.' });
-  }
-  if (s.energia >= 0.5 || s.foco >= 0.5) {
-    tasks.push(RECHARGE_TASK);
-    adjustments.push({ icon: 'bienestar', text: 'Recargas de 10 minutos para respirar o pasear entre bloques.' });
-  }
+  if (s.foco >= 0.5 || project) tasks.push({ title: 'Moverme / ejercicio', category: 'bienestar', kind: 'habito', totalMinutes: 20, timesPerWeek: 3 });
+  if (s.energia >= 0.5 || s.foco >= 0.5) tasks.push(RECHARGE_TASK);
 
   const profile: Partial<Profile> = {
     ...a.routine,
     name: a.name,
-    // con poca energía, propongo menos carga y más desconexión
     defaultEnergy: s.energia >= 0.5 ? 50 : 60,
     relaxMinutes: s.energia >= 0.5 ? 90 : 60,
     weekendFocus: s.culpa >= 0.5 ? 'no' : 'poco',
     gentleWeekends: true,
   };
-  if (s.energia >= 0.5) adjustments.push({ icon: 'moon', text: '1 h 30 min de desconexión protegida cada noche y días menos cargados.' });
-  if (s.culpa >= 0.5) adjustments.push({ icon: 'calendar', text: 'Fines de semana libres de proyectos, para estar con los tuyos sin culpa.' });
-
-  return { profile, tasks, values, persona, adjustments: adjustments.slice(0, 5) };
+  const ranked = (Object.keys(s) as Dim[]).sort((x, y) => s[y] - s[x]);
+  const values: ValueGoal[] = lines.map((l) => ({ area: l.area, hours: l.hours, per: 'semana' }));
+  return {
+    profile,
+    tasks,
+    values,
+    valueLines: lines.sort((x, y) => Number(y.boosted) - Number(x.boosted)),
+    persona,
+    reasons: reasonsFor(a, ranked),
+    prepared,
+  };
 }
 
-/** Gotas que gana por completar el test (las usa en su bonsái) */
-export const DROPS_PER_ANSWER = 5;
-
-export function quizDrops(answered: number): number {
-  return answered * DROPS_PER_ANSWER;
-}
+/** Gotas por respuesta (se usan para regar el bonsái) */
+export const DROPS_PER_ANSWER = 10;
 
 export type PersonaState = NonNullable<AppState['persona']>;

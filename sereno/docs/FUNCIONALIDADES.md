@@ -307,6 +307,17 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Interior más visual: coach en tarjetas deslizables (el porqué al tocarlas), valores como anillos de colores, menos textos de ayuda y «añadir» plegado en Objetivos |
 | ✅ | **Recorrido opcional de 5 pasos** al empezar (cabecera, añadir, coach, tu día y pestañas), con foco en cada zona y botón Saltar |
 
+## 15. Novedades v15: test de 6 preguntas, resultado explicado y bonsái
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Portada clara: Sereno, «Te ayudo a conseguir lo que quieres sin sacrificar lo que más te importa», tu nombre y solo 4 colores (Calma, Bosque, Arena, Lima) en círculos grandes |
+| ✅ | **6 preguntas** con la barra «Analizando tu perfil… 43 %» y gotas |
+| ✅ | Tras cada respuesta, un **comentario sobre lo que has respondido** («Te cuesta desconectar del trabajo», «¡Sabes poner límites!» como punto fuerte), con estudio cuando lo hay |
+| ✅ | «Cuéntame lo tuyo»: proyecto, aficiones y pendientes **escritos con tus palabras**; se categorizan solos al escribir |
+| ✅ | Resultado dentro del test: tu perfil, **por qué** (frases sacadas de tus respuestas), **cómo te voy a ayudar en 4 puntos**, **tus valores explicados** («Familia 6 h/sem, porque es a lo que más tiempo quieres dar») y lo que ya está en tu plan |
+| ✅ | **Tu bonsái**: crece en directo mientras lo riegan tus gotas; es el reflejo de tu calidad de vida (hoja por cada cosa completada, equilibrado si cuidas todas tus áreas, flores con tus objetivos). También explicado en su pestaña |
+
 ---
 
 ## Hoja de ruta técnica

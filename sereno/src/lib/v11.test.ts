@@ -50,8 +50,8 @@ describe('aficiones concretas', () => {
 });
 
 describe('estilos de color', () => {
-  it('hay al menos 4 estilos además del de siempre', () => {
-    expect(PALETTES.length).toBeGreaterThanOrEqual(5);
+  it('pocos estilos, fáciles de elegir (4)', () => {
+    expect(PALETTES.length).toBe(4);
     expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length);
   });
 });

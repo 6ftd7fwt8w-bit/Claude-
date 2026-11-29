@@ -6,7 +6,7 @@ import { fmtDuration, fmtMonth, fmtShort, fromKey, monthKey, pad } from '../lib/
 import { ACHIEVEMENTS, SHOP, owns, recentJournal, seasonFor, type Slot } from '../lib/rewards';
 import { Bonsai } from './Bonsai';
 import { Sheet } from './ui';
-import { CatMark } from './Icons';
+import { CatMark, Icon } from './Icons';
 
 function bonsaiMessage(leaves: number, buds: number): string {
   if (leaves === 0 && buds === 0) return 'Tu bonsái espera su primera hoja. Añade algo que quieras cultivar 🌱';
@@ -54,6 +54,30 @@ export function BonsaiView({ state, today, onBuy }: { state: AppState; today: st
           ›
         </button>
       </header>
+
+      <details className="card bonsai-about" open={st.leaves.length === 0}>
+        <summary className="h3">Tu bonsái es el reflejo de tu calidad de vida</summary>
+        <div className="bonsai-rules">
+          <span>
+            <i className="br-ico leaf">
+              <Icon name="leaf" size={20} />
+            </i>
+            <em>Cada cosa que completas, <strong>una hoja</strong> del color de su área</em>
+          </span>
+          <span>
+            <i className="br-ico balance">
+              <Icon name="balance" size={20} />
+            </i>
+            <em>Si cuidas todas tus áreas, crece <strong>equilibrado</strong></em>
+          </span>
+          <span>
+            <i className="br-ico flower">
+              <Icon name="autocuidado" size={20} />
+            </i>
+            <em>Tus objetivos cumplidos lo hacen <strong>florecer</strong></em>
+          </span>
+        </div>
+      </details>
 
       <section className="bonsai-stage">
         <Bonsai

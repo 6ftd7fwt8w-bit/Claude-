@@ -5,51 +5,54 @@ import { autoCoach } from './coach';
 import { moveSession } from './scheduler';
 
 const TODAY = '2026-11-28';
-/** elige la opción por su texto en cada pregunta */
 const pick = (choices: Record<string, string>): Record<string, number> =>
   Object.fromEntries(Object.entries(choices).map(([id, label]) => [id, QUESTIONS.find((q) => q.id === id)!.options.findIndex((o) => o.label.startsWith(label))]));
 const answers = (choices: Record<string, string>, extra: Partial<QuizAnswers> = {}): QuizAnswers => ({
   name: 'Lucía',
   picks: pick(choices),
   hobbies: [],
+  pending: [],
   routine: { wake: 420, bed: 1410, works: true, workStart: 540, workEnd: 1080, chronotype: 'neutro' },
   ...extra,
 });
 
 describe('test de perfil', () => {
-  it('8 situaciones + prioridad + aficiones = 10 preguntas, cada una con su dato curioso', () => {
-    expect(QUESTIONS).toHaveLength(8);
-    for (const q of QUESTIONS) {
-      expect(q.fact.source.length).toBeGreaterThan(5);
-      expect(q.options.length).toBeGreaterThanOrEqual(3);
-    }
+  it('6 preguntas, y cada respuesta tiene su comentario personal', () => {
+    expect(QUESTIONS).toHaveLength(6);
+    for (const q of QUESTIONS) for (const o of q.options) expect(o.insight.title.length).toBeGreaterThan(5);
   });
 
-  it('contesta los mensajes del trabajo en la cena y quiere más tiempo con la familia: Malabarista culpable', () => {
-    const a = answers({ tarde: 'Hago algo', bateria: 'Bien', placer: 'Esta misma', mensaje: 'Contesto ya', manana: 'Agobio', favor: 'Depende' }, { priority: 'familia' });
-    expect(personaFor(a).name).toBe('Malabarista culpable');
-    const plan = planFromQuiz(a);
-    expect(plan.values.find((g) => g.area === 'familia')).toMatchObject({ hours: 6, per: 'semana' });
+  it('contesta al trabajo cenando y daría más tiempo a su familia: Malabarista culpable, con el porqué y valores explicados', () => {
+    const a = answers({ tarde: 'Algo que me encanta', bateria: 'Bien', movil: 'Aguanto', abandonar: 'Casi nunca', mensaje: 'Contesto ya', prioridad: 'Mi familia' });
+    const plan = planFromQuiz(a, TODAY);
+    expect(plan.persona.name).toBe('Malabarista culpable');
+    expect(plan.reasons[0]).toMatch(/trabajo incluso cenando/);
+    const fam = plan.valueLines.find((l) => l.area === 'familia')!;
+    expect(fam).toMatchObject({ hours: 6, boosted: true });
+    expect(fam.why).toMatch(/más tiempo quieres dar/);
+    expect(plan.persona.help).toHaveLength(4);
     expect(plan.profile.weekendFocus).toBe('no');
   });
 
   it('mira el móvil enseguida: Talento disperso, con movimiento para el coach', () => {
-    const plan = planFromQuiz(answers({ movil: 'Menos de 5', tarde: 'Miro el móvil' }));
+    const plan = planFromQuiz(answers({ movil: 'Menos de 5', tarde: 'Miro el móvil' }), TODAY);
     expect(plan.persona.id).toBe('foco');
     expect(plan.tasks.some((t) => t.title === 'Moverme / ejercicio')).toBe(true);
   });
 
-  it('aficiones elegidas y proyecto se convierten en tareas', () => {
+  it('lo que escribe con sus palabras se convierte en proyecto, aficiones y pendientes categorizados', () => {
     const plan = planFromQuiz(
-      answers({ placer: 'Ni me acuerdo', tarde: 'Adelanto' }, { priority: 'aficiones', hobbies: ['Videojuegos', 'Fotografía'], project: { title: 'Escribir mi libro', minutes: 1200 } }),
+      answers({ tarde: 'Adelanto', prioridad: 'Lo que me gusta' }, { project: 'Escribir mi libro 30h', hobbies: ['tocar la guitarra', 'Fotografía'], pending: ['Renovar el DNI'] }),
+      TODAY,
     );
-    expect(['ocio', 'yo']).toContain(plan.persona.id);
-    expect(plan.tasks.filter((t) => t.category === 'aficiones').map((t) => t.title)).toEqual(['Videojuegos', 'Fotografía']);
-    expect(plan.tasks.find((t) => t.title === 'Escribir mi libro')).toMatchObject({ kind: 'flexible', totalMinutes: 1200, isProject: true });
+    expect(plan.tasks.find((t) => t.isProject)).toMatchObject({ title: 'Escribir mi libro', totalMinutes: 1800 });
+    expect(plan.tasks.filter((t) => t.kind === 'habito' && t.category === 'aficiones').map((t) => t.title)).toEqual(['Tocar la guitarra', 'Fotografía']);
+    expect(plan.tasks.find((t) => t.title === 'Renovar el DNI')).toMatchObject({ kind: 'flexible', category: 'gestiones' });
+    expect(plan.prepared.length).toBe(4);
   });
 
   it('sin problemas claros: Equilibrista', () => {
-    expect(personaFor(answers({ tarde: 'Hago algo', abandonar: 'Casi nunca', mensaje: 'Ni lo miro', bateria: 'Bien', movil: 'Aguanto' })).id).toBe('equilibrio');
+    expect(personaFor(answers({ tarde: 'Algo que me encanta', abandonar: 'Casi nunca', mensaje: 'Ni lo miro', bateria: 'Bien', movil: 'Aguanto' })).id).toBe('equilibrio');
   });
 });
 
