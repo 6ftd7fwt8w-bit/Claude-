@@ -5,12 +5,16 @@ import { energyFor, sessionsOn, type Interval } from '../lib/scheduler';
 import { phraseOfDay } from '../lib/phrases';
 import { timesLabel } from '../lib/suggestions';
 import type { Tip } from '../lib/tips';
-import { fmtDuration, fmtLong, minToHm, nowMinutes } from '../lib/time';
+import { addDays, fmtDuration, fmtLong, fmtRelative, minToHm, nowMinutes } from '../lib/time';
 import { CatMark, EnergyIcon, Icon } from './Icons';
 import { DayAgenda, freeGaps, type Block } from './DayAgenda';
 import { mindIndex } from '../lib/mind';
 import { PALETTES, type PaletteId } from '../lib/palettes';
 import { AddHint, AskBar } from './AskBar';
+import { CoachCard } from './CoachCard';
+import { DayTimeline } from './DayTimeline';
+import { coachCombos, comboLinks, type CoachCombo } from '../lib/coach';
+import { currentCtx } from '../store';
 
 interface Props {
   state: AppState;
@@ -35,6 +39,8 @@ interface Props {
   onPalette: (id: PaletteId) => void;
   onCapture: (text?: string) => void;
   onHintSeen: () => void;
+  onApplyCombo: (c: CoachCombo) => void;
+  onApplyAll: (cs: CoachCombo[]) => void;
 }
 
 function greeting(): string {
@@ -52,6 +58,7 @@ export function sessionLabel(state: AppState, s: Session): string {
     const all = state.sessions
       .filter((x) => x.taskId === task.id)
       .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    if (all.length === 1) return 'Una vez';
     return `Sesión ${all.findIndex((x) => x.id === s.id) + 1} de ${all.length}`;
   }
   if (task.kind === 'habito') return `${task.routine ? 'Cotidiana' : 'Hábito'} · ${timesLabel(task.timesPerWeek ?? 1, task.days, task.timesPerMonth)}`;
@@ -157,6 +164,48 @@ function HeroRing({ value, children }: { value: number; children: ReactNode }) {
   );
 }
 
+/** Combinaciones de hoy; si hoy no hay nada que combinar, las del próximo día que sí tenga */
+function coachFor(state: AppState, today: string): { combos: CoachCombo[]; dayLabel?: string } {
+  const ctx = currentCtx();
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, i);
+    const combos = coachCombos(state, d, ctx);
+    if (combos.some((c) => c.partner) || (i === 0 && combos.length)) return { combos, dayLabel: i === 0 ? undefined : fmtRelative(d, today) };
+  }
+  return { combos: [] };
+}
+
+/** Paisaje de la cabecera: montañas, y el sol o la luna según la hora del día */
+function HeroScene() {
+  const now = new Date();
+  const h = now.getHours() + now.getMinutes() / 60;
+  const night = h < 7 || h >= 20.5;
+  // el sol recorre un arco de 7:00 a 20:30
+  const t = night ? 0.78 : Math.min(1, Math.max(0, (h - 7) / 13.5));
+  const x = 8 + t * 84;
+  const y = 40 - Math.sin(t * Math.PI) * 30;
+  return (
+    <>
+      <span className={night ? 'hero-moon' : 'hero-sun'} style={{ left: `${x}%`, top: `${night ? 22 : 30 + (y / 40) * 38}%` }} aria-hidden="true" />
+    <svg className="hero-scene" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+      {night &&
+        [
+          [12, 10],
+          [24, 18],
+          [38, 8],
+          [55, 15],
+          [70, 6],
+          [86, 13],
+          [93, 24],
+          [6, 26],
+        ].map(([sx, sy], k) => <circle key={k} className="star" cx={sx} cy={sy} r={0.55} style={{ animationDelay: `${k * 0.4}s` }} />)}
+      <path className="hill back" d="M0 44 C 12 34, 22 36, 32 40 S 52 30, 64 36 S 86 32, 100 38 V60 H0 Z" />
+      <path className="hill front" d="M0 50 C 14 44, 26 47, 40 49 S 66 42, 78 46 S 94 48, 100 45 V60 H0 Z" />
+    </svg>
+    </>
+  );
+}
+
 /** Cabecera de color: lo hecho, lo libre que te queda (lo mismo que ves en la agenda) y tu mente. */
 function TodaySummary({
   state,
@@ -177,6 +226,7 @@ function TodaySummary({
   const pct = total ? done / total : 0;
   return (
     <section className="hero">
+      <HeroScene />
       <div className="hero-row">
         <div className="hero-stat">
           <strong>
@@ -220,6 +270,21 @@ export function TodayView(props: Props) {
   const done = sessions.filter((s) => s.status === 'done').length;
   const energy = energyFor(state, today);
   const declared = state.energy[today] != null;
+  const [view, setViewState] = useState<'linea' | 'horas'>(() => {
+    try {
+      return localStorage.getItem('sereno:vista') === 'horas' ? 'horas' : 'linea';
+    } catch {
+      return 'linea';
+    }
+  });
+  const setView = (v: 'linea' | 'horas') => {
+    setViewState(v);
+    try {
+      localStorage.setItem('sereno:vista', v);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
 
 
   return (
@@ -232,10 +297,10 @@ export function TodayView(props: Props) {
               <button
                 key={pl.id}
                 role="radio"
-                aria-checked={(state.palette ?? 'bosque') === pl.id}
+                aria-checked={(state.palette ?? 'calma') === pl.id}
                 aria-label={`Estilo ${pl.name}`}
                 title={pl.name}
-                className={`swatch-dot ${(state.palette ?? 'bosque') === pl.id ? 'on' : ''}`}
+                className={`swatch-dot ${(state.palette ?? 'calma') === pl.id ? 'on' : ''}`}
                 style={{ background: `linear-gradient(135deg, ${pl.swatch[1]} 0 50%, ${pl.id === 'lima' ? pl.swatch[3] : pl.swatch[2]} 50% 100%)` }}
                 onClick={() => props.onPalette(pl.id)}
               />
@@ -256,6 +321,7 @@ export function TodayView(props: Props) {
             </button>
           </div>
         </div>
+        <p className="today-phrase">{phraseOfDay(today)}</p>
       </header>
 
       <AskBar onSubmit={(t) => props.onCapture(t)} onOpen={() => props.onCapture()} />
@@ -271,32 +337,50 @@ export function TodayView(props: Props) {
 
       <TodaySummary state={state} today={today} done={done} total={sessions.length} onOpenMind={props.onOpenMind} />
 
-      <section className="phrase-card">
-        <span className="quote">“</span>
-        <p>{phraseOfDay(today)}</p>
-      </section>
+      <CoachCard state={state} {...coachFor(state, today)} onApply={props.onApplyCombo} onApplyAll={props.onApplyAll} />
 
       <div className="agenda-head">
-        <h2 className="section-title">Tu agenda</h2>
-        <span className="muted small">Toca una hora para añadir · arrastra para mover</span>
+        <div>
+          <h2 className="section-title">Tu día</h2>
+          <span className="muted small">{view === 'linea' ? 'Toca un hueco para llenarlo' : 'Toca una hora para añadir'}</span>
+        </div>
+        <div className="segmented two mini-seg" role="tablist" aria-label="Vista del día">
+          <button className={view === 'linea' ? 'on' : ''} onClick={() => setView('linea')}>
+            Línea
+          </button>
+          <button className={view === 'horas' ? 'on' : ''} onClick={() => setView('horas')}>
+            Horas
+          </button>
+        </div>
       </div>
       {main.length === 0 && routines.length === 0 && (
-        <p className="empty small-empty">
-          Hoy no tienes nada planificado: disfruta Pulsa <strong>+</strong> para contarme qué tienes en la cabeza.
-        </p>
+        <p className="empty small-empty">Hoy no tienes nada planificado. Escribe arriba lo que tengas en mente y lo coloco.</p>
       )}
       <div className="card agenda-card">
-        <DayAgenda
-          state={state}
-          date={today}
-          now={nowMinutes()}
-          onTap={props.onTap}
-          onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
-          onTapTime={props.onTapTime}
-          onTapGap={props.onTapGap}
-          onDrop={props.onDrop}
-          onTapBlock={props.onTapBlock}
-        />
+        {view === 'linea' ? (
+          <DayTimeline
+            state={state}
+            date={today}
+            now={nowMinutes()}
+            links={comboLinks(state, today, currentCtx())}
+            onTap={props.onTap}
+            onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
+            onTapGap={props.onTapGap}
+            onTapBlock={props.onTapBlock}
+          />
+        ) : (
+          <DayAgenda
+            state={state}
+            date={today}
+            now={nowMinutes()}
+            onTap={props.onTap}
+            onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
+            onTapTime={props.onTapTime}
+            onTapGap={props.onTapGap}
+            onDrop={props.onDrop}
+            onTapBlock={props.onTapBlock}
+          />
+        )}
       </div>
 
       <div className="quick-row">

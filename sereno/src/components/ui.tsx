@@ -200,19 +200,25 @@ export function Breathe({ onClose }: { onClose: () => void }) {
   }, [phase]);
   const ph = PHASES[phase];
   return (
-    <Sheet title="Respira un momento" onClose={onClose}>
-      <div className="breathe">
+    <div className="breathe-screen" role="dialog" aria-label="Respira un momento">
+      <button className="breathe-x" aria-label="Cerrar" onClick={onClose}>
+        ✕
+      </button>
+      <p className="breathe-kicker">Un momento para ti</p>
+      <div className="breathe-stage">
+        <span className="breathe-ring r1" />
+        <span className="breathe-ring r2" />
         <div className={`breathe-circle ${ph.cls}`} style={{ transitionDuration: `${ph.secs}s` }}>
           <span>{ph.label}</span>
         </div>
-        <p className="muted">
-          {cycles === 0 ? 'Sigue el círculo. Sin prisa.' : `${cycles} ${cycles === 1 ? 'respiración' : 'respiraciones'} · lo estás haciendo genial`}
-        </p>
-        <button className="btn soft" onClick={onClose}>
-          {cycles >= 4 ? 'Me siento mejor' : 'Terminar'}
-        </button>
       </div>
-    </Sheet>
+      <p className="breathe-note">
+        {cycles === 0 ? 'Sigue el círculo. Sin prisa.' : `${cycles} ${cycles === 1 ? 'respiración' : 'respiraciones'} · lo estás haciendo genial`}
+      </p>
+      <button className="btn breathe-done" onClick={onClose}>
+        {cycles >= 4 ? 'Me siento mejor' : 'Terminar'}
+      </button>
+    </div>
   );
 }
 

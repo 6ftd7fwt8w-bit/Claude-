@@ -45,6 +45,7 @@ import {
 } from './native';
 import { Onboarding, recurringToTask } from './components/Onboarding';
 import { applyPalette, type PaletteId } from './lib/palettes';
+import { applyCombo } from './lib/coach';
 import { ProjectSheet } from './components/ProjectSheet';
 import { MindSheet } from './components/MindCard';
 import { QuickCapture, type CaptureResult } from './components/QuickCapture';
@@ -316,6 +317,16 @@ export default function App() {
               setModal('capture');
             }}
             onHintSeen={() => rawAct((s) => ({ ...s, seenAddHint: true }))}
+            onApplyCombo={(c) => say(act((st, ctx) => applyCombo(st, c, ctx)))}
+            onApplyAll={(cs) =>
+              say(
+                act((st, ctx) => {
+                  let s2 = st;
+                  for (const c of cs) s2 = applyCombo(s2, c, ctx).state;
+                  return { state: s2, message: `Listo: ${cs.length} combinaciones aplicadas. Llegarás a tu foco con la mente a punto.` };
+                }),
+              )
+            }
             onDrop={(x, start) => say(act((st, ctx) => moveSession(st, x.id, x.date, start, ctx)))}
           />
         )}

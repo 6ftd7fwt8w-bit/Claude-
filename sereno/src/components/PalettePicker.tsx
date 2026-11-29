@@ -3,7 +3,7 @@ import { PALETTES, type PaletteId } from '../lib/palettes';
 
 /** Muestras de color: se ve de un vistazo cómo quedará la app */
 export function PalettePicker({ value, onChange }: { value?: PaletteId; onChange: (id: PaletteId) => void }) {
-  const current = value ?? 'bosque';
+  const current = value ?? 'calma';
   return (
     <div className="palettes" role="radiogroup" aria-label="Estilo de color">
       {PALETTES.map((p) => {

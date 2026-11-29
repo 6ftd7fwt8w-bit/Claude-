@@ -15,7 +15,7 @@ export interface Block extends Interval {
 }
 
 /** Bloques fijos del día según la rutina (lo que en Google Calendar serían tus eventos de siempre) */
-function baseBlocks(state: AppState, date: string): Block[] {
+export function baseBlocks(state: AppState, date: string): Block[] {
   const p = state.profile!;
   const out: Block[] = [{ start: p.wake, end: p.wake + p.morningRoutine, label: 'Despertar y arrancar', kind: 'routine', icon: 'sunrise' }];
   const w = workHours(p, date);

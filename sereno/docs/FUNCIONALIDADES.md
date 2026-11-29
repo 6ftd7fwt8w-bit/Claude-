@@ -271,6 +271,21 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Explicación la primera vez («Así funciona Sereno» en 3 pasos) con ejemplos para probar |
 | ✅ | Botón **＋ Añadir** con texto y **«Añadir algo el …»** en el calendario para apuntar en un día concreto |
 
+## 12. Novedades v12: coach, día en línea y ambiente sereno
+
+| | Funcionalidad |
+|---|---|
+| ✅ | **Tu coach**: mira tus tareas y propone combinaciones con su estudio de referencia. Un toque las aplica (mueve lo que ya tienes o añade lo nuevo, y si hace falta retrasa un poco el foco) |
+| ✅ | Moverte ~20 min antes de tu primer bloque de foco (Hillman 2009; meta-análisis Chang 2012) |
+| ✅ | Unos minutos de calma antes de concentrarte (Mrazek 2013: +16 percentiles en comprensión lectora) |
+| ✅ | Caminar antes de algo creativo (Oppezzo y Schwartz 2014: ≈ +60 % de ideas) |
+| ✅ | Paseo verde después de mucho foco (Berman 2008: ≈ +20 % de atención) |
+| ✅ | Siesta de 10 min tras comer si vas con poca energía (Brooks y Lack 2006) · micro-pausas en foco largo (Ariga y Lleras 2011) · móvil en otra habitación (Ward 2017) |
+| ✅ | Si hoy no hay foco, el coach te prepara el próximo día que lo tenga |
+| ✅ | **Tu día en línea**: cápsulas de color con icono, más altas cuanto más duran; huecos libres para llenar de un toque; marca de «ahora»; las combinaciones se ven unidas. Se puede cambiar a la vista por horas |
+| ✅ | **Estilo Calma** (por defecto): azul cielo de día y azul noche; cabecera con montañas y el sol o la luna (con estrellas) según la hora |
+| ✅ | Respiración a pantalla completa con círculo que crece y ondas |
+
 ---
 
 ## Hoja de ruta técnica
