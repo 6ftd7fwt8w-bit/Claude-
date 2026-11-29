@@ -116,6 +116,8 @@ export interface Task {
   /** de dónde viene: creada en Sereno, importada de un .ics o del calendario del iPhone */
   source?: 'ics' | 'ios';
   externalId?: string;
+  /** creada por el coach (no aparece como tarea suelta) */
+  coach?: boolean;
 }
 
 export type SessionStatus = 'planned' | 'done';
@@ -238,6 +240,8 @@ export interface AppState {
   palette?: PaletteId;
   /** ya ha visto la explicación de cómo añadir cosas */
   seenAddHint?: boolean;
+  /** ya ha visto (o saltado) el recorrido inicial */
+  seenTour?: boolean;
   /** perfil sacado del test inicial */
   persona?: { id: string; name: string; tagline: string; scores: Record<string, number> };
   /** combinaciones del coach ya aplicadas (o descartadas): no se vuelven a tocar solas */

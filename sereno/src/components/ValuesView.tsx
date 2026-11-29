@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { AppState, ValueGoal } from '../types';
 import { valueProgress, valuesMessage } from '../lib/values';
-import { fmtDuration, fmtShort } from '../lib/time';
+import { fmtDuration } from '../lib/time';
 import { ValuesEditor } from './ValuesEditor';
 import { Sheet } from './ui';
 import { CatIcon, Icon } from './Icons';
@@ -21,7 +21,6 @@ export function ValuesView({
   const [vision, setVision] = useState<string | undefined>(state.vision);
   const list = valueProgress(state, today);
   const msg = valuesMessage(list);
-  const pct = (m: number, t: number) => `${Math.min(100, (m / Math.max(1, t)) * 100)}%`;
 
   return (
     <div className="view">
@@ -38,14 +37,12 @@ export function ValuesView({
           <div>
             <p className="muted small">Tu perfil</p>
             <p className="h3">{state.persona.name}</p>
-            <p className="small muted">{state.persona.tagline}</p>
           </div>
         </section>
       )}
 
-      <section className={`card values-msg tone-${msg.tone}`}>
-        <p className="h3">{msg.title}</p>
-        <p className="muted">{msg.text}</p>
+      <section className={`values-msg-mini tone-${msg.tone}`}>
+        <Icon name={msg.tone === 'poco' ? 'leaf' : 'star'} size={18} /> {msg.title}
       </section>
 
       {list.length === 0 && (
@@ -54,34 +51,30 @@ export function ValuesView({
         </button>
       )}
 
-      <div className="value-bars">
-        {list.map((p) => (
-          <section key={p.goal.area} className={`card value-bar status-${p.status}`} style={{ '--cat': p.color } as CSSProperties}>
-            <div className="vb-head">
-              <CatIcon cat={p.goal.area} size={34} />
-              <strong className="grow">{p.info.label}</strong>
-              <span className="vb-num">
-                {fmtDuration(p.done)} <span className="muted">/ {fmtDuration(p.target)}</span>
+      <div className="value-rings">
+        {list.map((p, k) => {
+          const r = 34;
+          const c = 2 * Math.PI * r;
+          const frac = (m: number) => Math.min(1, m / Math.max(1, p.target));
+          return (
+            <div key={p.goal.area} className={`value-ring status-${p.status}`} style={{ '--cat': p.color, '--i': k } as CSSProperties}>
+              <span className="vr-ring">
+                <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+                  <circle cx="42" cy="42" r={r} fill="none" stroke="color-mix(in srgb, var(--cat) 14%, var(--surface-2))" strokeWidth="8" />
+                  <circle cx="42" cy="42" r={r} fill="none" stroke="color-mix(in srgb, var(--cat) 35%, transparent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac(p.planned))} transform="rotate(-90 42 42)" />
+                  <circle cx="42" cy="42" r={r} fill="none" stroke="var(--cat)" strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac(p.done))} transform="rotate(-90 42 42)" className="vr-done" />
+                </svg>
+                <CatIcon cat={p.goal.area} size={36} />
               </span>
+              <strong>{p.info.label}</strong>
+              <small>
+                {fmtDuration(p.done)} / {fmtDuration(p.target)}
+              </small>
+              <span className="vr-status" title={p.status === 'genial' ? '¡Vas genial!' : p.status === 'bien' ? 'Vas bien' : 'Dale un poco más de cariño'} />
             </div>
-            <div className="vb-track" aria-label={`${p.info.label}: ${fmtDuration(p.done)} de ${fmtDuration(p.target)}`}>
-              <span className="vb-planned" style={{ width: pct(p.planned, p.target) }} />
-              <span className="vb-done" style={{ width: pct(p.done, p.target) }} />
-              {p.expected < p.target && <i className="vb-expected" style={{ left: pct(p.expected, p.target) }} />}
-            </div>
-            <p className="vb-foot muted small">
-              {p.goal.per === 'semana' ? 'Esta semana' : `Este mes (hasta el ${fmtShort(p.to)})`} ·{' '}
-              {p.status === 'genial' ? '¡Vas genial!' : p.status === 'bien' ? 'Vas bien' : 'Dale un poco más de cariño'}
-              {p.planned > p.done && ` · ${fmtDuration(p.planned - p.done)} planificadas`}
-            </p>
-          </section>
-        ))}
+          );
+        })}
       </div>
-      {list.length > 0 && (
-        <p className="muted small center">
-          Barra llena: hecho · clara: planificado · rayita: lo que tocaría llevar hoy para llegar con calma.
-        </p>
-      )}
 
       {list.length > 0 && (
         <div className="quick-row single">

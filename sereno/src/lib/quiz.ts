@@ -10,67 +10,85 @@ import { RECHARGE_TASK } from './mind';
 import type { IconName } from '../components/Icons';
 
 export type Dim = 'foco' | 'culpa' | 'ocio' | 'constancia' | 'energia' | 'yo';
-export type Agree = 0 | 1 | 2; // no · a veces · sí, total
 
 export interface Curiosity {
   text: string;
   source: string;
 }
 
-export interface Statement {
+export interface QuizOption {
+  label: string;
+  /** cuánto apunta cada respuesta a cada «cojera» (0..1) */
+  dims: Partial<Record<Dim, number>>;
+}
+
+export interface Question {
   id: string;
-  dim: Dim;
-  text: string;
   icon: IconName;
+  kicker: string;
+  text: string;
+  options: QuizOption[];
   fact: Curiosity;
 }
 
-export const STATEMENTS: Statement[] = [
+/** 8 situaciones (las 2 últimas preguntas son tus prioridades y tus aficiones) */
+export const QUESTIONS: Question[] = [
   {
-    id: 'otros',
-    dim: 'foco',
-    icon: 'run',
-    text: 'Veo cómo otros avanzan en sus objetivos teniendo menos tiempo que yo, y yo no lo consigo.',
-    fact: {
-      text: 'No es falta de tiempo: casi todos calculamos mal. En un estudio, los estudiantes creían que acabarían su trabajo en 34 días y tardaron 55. Se llama «falacia de la planificación».',
-      source: 'Buehler, Griffin y Ross, 1994',
-    },
-  },
-  {
-    id: 'culpa',
-    dim: 'culpa',
-    icon: 'familia',
-    text: 'Cuando trabajo en mis proyectos me siento culpable por no estar con mi familia (o al revés).',
-    fact: {
-      text: 'Las personas que marcan límites claros («ahora trabajo, ahora familia») sienten menos conflicto entre ambas cosas. La culpa baja cuando cada cosa tiene su hueco.',
-      source: 'Investigación de Ellen Kossek sobre gestión de límites',
-    },
-  },
-  {
-    id: 'aficiones',
-    dim: 'ocio',
-    icon: 'aficiones',
-    text: 'No dedico tiempo a mis aficiones porque siempre hay algo más importante que hacer.',
+    id: 'tarde',
+    icon: 'sunrise',
+    kicker: 'Imagina',
+    text: 'Te cancelan un plan y tienes una tarde libre inesperada. ¿Qué es lo más probable?',
+    options: [
+      { label: 'Adelanto trabajo o pendientes', dims: { ocio: 0.8, yo: 0.6 } },
+      { label: 'Hago algo que me encanta', dims: {} },
+      { label: 'Miro el móvil y se me pasa la tarde', dims: { foco: 1, energia: 0.3 } },
+      { label: 'Me tumbo: estoy agotado/a', dims: { energia: 1 } },
+    ],
     fact: {
       text: 'Mientras hacían algo de ocio que disfrutaban, las personas de un estudio se sentían un 34 % menos estresadas y un 18 % menos tristes.',
       source: 'Zawadzki et al., 2015 (Psychosomatic Medicine)',
     },
   },
   {
-    id: 'terminar',
-    dim: 'constancia',
+    id: 'abandonar',
     icon: 'proyectos',
-    text: 'Empiezo muchas cosas con ganas, pero me cuesta terminarlas.',
+    kicker: '¿Alguna vez…?',
+    text: '¿Alguna vez has dejado a medias un proyecto que te ilusionaba?',
+    options: [
+      { label: 'Varias veces, me pasa a menudo', dims: { constancia: 1 } },
+      { label: 'Alguna, cuando se complicó', dims: { constancia: 0.5 } },
+      { label: 'Casi nunca, termino lo que empiezo', dims: {} },
+    ],
     fact: {
       text: 'Las tareas a medias se quedan rondando la cabeza (efecto Zeigarnik). Basta con apuntar un plan concreto para terminarlas para que dejen de ocupar espacio mental.',
       source: 'Masicampo y Baumeister, 2011',
     },
   },
   {
-    id: 'agotado',
-    dim: 'energia',
+    id: 'mensaje',
+    icon: 'phone',
+    kicker: 'Situación',
+    text: 'Estás cenando con los tuyos y te llega un mensaje del trabajo. ¿Qué haces?',
+    options: [
+      { label: 'Contesto ya, si no me quedo intranquilo/a', dims: { culpa: 1, foco: 0.3 } },
+      { label: 'Lo miro, pero respondo luego', dims: { culpa: 0.5 } },
+      { label: 'Ni lo miro: ahora toca estar aquí', dims: {} },
+    ],
+    fact: {
+      text: 'Las personas que marcan límites claros («ahora trabajo, ahora familia») sienten menos conflicto entre ambas cosas. La culpa baja cuando cada cosa tiene su hueco.',
+      source: 'Investigación de Ellen Kossek sobre gestión de límites',
+    },
+  },
+  {
+    id: 'bateria',
     icon: 'moon',
-    text: 'Llego al final del día sin energía para lo que de verdad me importa.',
+    kicker: 'Sé sincero/a',
+    text: 'Si tu energía a las nueve de la noche fuera una batería, estaría…',
+    options: [
+      { label: 'En rojo: solo quiero sofá', dims: { energia: 1 } },
+      { label: 'A medias', dims: { energia: 0.5 } },
+      { label: 'Bien, aún me quedan ganas', dims: {} },
+    ],
     fact: {
       text: 'Dormir 6 horas durante dos semanas deteriora la atención tanto como pasar una noche entera sin dormir… y quien lo vive cree que está bien.',
       source: 'Van Dongen et al., 2003 (Sleep)',
@@ -78,62 +96,121 @@ export const STATEMENTS: Statement[] = [
   },
   {
     id: 'movil',
-    dim: 'foco',
-    icon: 'phone',
-    text: 'Me pongo a concentrarme y acabo mirando el móvil sin darme cuenta.',
+    icon: 'clock',
+    kicker: 'Haz memoria',
+    text: 'Te sientas a concentrarte en algo importante. ¿Cuánto tardas en mirar el móvil?',
+    options: [
+      { label: 'Menos de 5 minutos', dims: { foco: 1 } },
+      { label: 'Unos 20 minutos', dims: { foco: 0.5 } },
+      { label: 'Aguanto una hora o más', dims: {} },
+    ],
     fact: {
       text: 'Después de una interrupción se tarda de media unos 23 minutos en volver del todo a lo que estabas haciendo.',
       source: 'Gloria Mark, Universidad de California',
     },
   },
   {
-    id: 'yo',
-    dim: 'yo',
+    id: 'placer',
     icon: 'autocuidado',
-    text: 'Casi nunca tengo un rato solo para mí.',
+    kicker: 'Haz memoria',
+    text: '¿Cuándo fue la última vez que hiciste algo solo por placer, sin sentirte culpable?',
+    options: [
+      { label: 'Esta misma semana', dims: {} },
+      { label: 'Hace unas semanas', dims: { ocio: 0.5, yo: 0.5 } },
+      { label: 'Ni me acuerdo', dims: { ocio: 1, yo: 1 } },
+    ],
     fact: {
       text: 'No hace falta mucho: 20 minutos en un entorno natural bajan de forma notable el cortisol, la hormona del estrés.',
       source: 'Hunter, Gillespie y Chen, 2019 (Frontiers in Psychology)',
     },
   },
+  {
+    id: 'manana',
+    icon: 'calendar',
+    kicker: 'Imagina',
+    text: 'Piensas en tu agenda de mañana. ¿Qué sientes primero?',
+    options: [
+      { label: 'Ilusión: sé lo que toca', dims: {} },
+      { label: 'Agobio: no me va a dar la vida', dims: { energia: 0.5, culpa: 0.3 } },
+      { label: 'Niebla: ni idea de qué toca', dims: { foco: 0.5, constancia: 0.6 } },
+    ],
+    fact: {
+      text: 'No es falta de tiempo: casi todos calculamos mal. En un estudio, los estudiantes creían que acabarían su trabajo en 34 días y tardaron 55. Se llama «falacia de la planificación».',
+      source: 'Buehler, Griffin y Ross, 1994',
+    },
+  },
+  {
+    id: 'favor',
+    icon: 'social',
+    kicker: 'Situación',
+    text: 'Vas justo de tiempo y alguien te pide un favor. Normalmente…',
+    options: [
+      { label: 'Digo que sí, aunque me pese', dims: { yo: 1, culpa: 0.4 } },
+      { label: 'Depende de quién sea', dims: { yo: 0.5 } },
+      { label: 'Sé decir que no sin problema', dims: {} },
+    ],
+    fact: {
+      text: 'Decir «yo no hago eso» funciona mejor que «no puedo»: en un estudio, el 64 % mantuvo su decisión frente al 39 %.',
+      source: 'Patrick y Hagtvedt, 2012 (Journal of Consumer Research)',
+    },
+  },
 ];
 
-/** Datos curiosos para las preguntas rápidas */
-export const QUICK_FACTS: Record<'aficiones' | 'familia' | 'proyecto' | 'paraTi' | 'horario', Curiosity> = {
-  aficiones: {
-    text: 'Aprender algo nuevo y exigente como afición (fotografía, un instrumento…) mejoró la memoria de adultos en solo tres meses.',
-    source: 'Park et al., 2014 (Psychological Science)',
-  },
-  familia: {
-    text: 'La calidad pesa más que la cantidad: en un estudio con más de 1.600 familias, el número de horas de las madres con sus hijos no predijo cómo les iba a los niños; el tiempo de calidad, sí.',
-    source: 'Milkie, Nomaguchi y Denny, 2015',
-  },
-  proyecto: {
-    text: 'Decidir cuándo y dónde lo harás marca la diferencia: el 62 % de quienes lo decidieron acabaron la tarea, frente al 22 % de quienes no.',
-    source: 'Gollwitzer y Brandstätter, 1997',
-  },
-  paraTi: {
-    text: 'Tomarte tiempo para ti no es egoísta: descansar de verdad (desconectar del trabajo) se asocia a más energía y mejor rendimiento al día siguiente.',
-    source: 'Sonnentag y Fritz, sobre recuperación psicológica',
-  },
-  horario: {
-    text: 'Curioso: las ideas creativas surgen más fácilmente en tu hora menos buena del día, cuando tu mente filtra menos.',
-    source: 'Wieth y Zacks, 2011 (Thinking & Reasoning)',
-  },
-};
+export type Priority = 'familia' | 'aficiones' | 'proyecto' | 'yo';
 
-export type FamilyNow = 'poco' | 'algo' | 'bastante' | 'mucho';
-export type WantMore = 'mucho' | 'poco' | 'no';
-export type MeTime = 'nada' | 'poco' | 'algo' | 'mucho';
+export const PRIORITIES: { id: Priority; label: string; icon: IconName; fact: Curiosity }[] = [
+  {
+    id: 'familia',
+    label: 'Mi familia o mi pareja',
+    icon: 'familia',
+    fact: {
+      text: 'La calidad pesa más que la cantidad: en un estudio con más de 1.600 familias, el número de horas de las madres con sus hijos no predijo cómo les iba a los niños; el tiempo de calidad, sí.',
+      source: 'Milkie, Nomaguchi y Denny, 2015',
+    },
+  },
+  {
+    id: 'aficiones',
+    label: 'Lo que me gusta hacer',
+    icon: 'aficiones',
+    fact: {
+      text: 'Aprender algo nuevo y exigente como afición (fotografía, un instrumento…) mejoró la memoria de adultos en solo tres meses.',
+      source: 'Park et al., 2014 (Psychological Science)',
+    },
+  },
+  {
+    id: 'proyecto',
+    label: 'Un proyecto que llevo tiempo posponiendo',
+    icon: 'proyectos',
+    fact: {
+      text: 'Decidir cuándo y dónde lo harás marca la diferencia: el 62 % de quienes lo decidieron acabaron la tarea, frente al 22 % de quienes no.',
+      source: 'Gollwitzer y Brandstätter, 1997',
+    },
+  },
+  {
+    id: 'yo',
+    label: 'A mí: descansar, deporte, cuidarme',
+    icon: 'bienestar',
+    fact: {
+      text: 'Desconectar de verdad en tu tiempo libre se asocia a más energía y mejor rendimiento al día siguiente.',
+      source: 'Sonnentag y Fritz, sobre recuperación psicológica',
+    },
+  },
+];
+
+/** Dato curioso al terminar */
+export const SCHEDULE_FACT: Curiosity = {
+  text: 'Curioso: las ideas creativas surgen más fácilmente en tu hora menos buena del día, cuando tu mente filtra menos.',
+  source: 'Wieth y Zacks, 2011 (Thinking & Reasoning)',
+};
 
 export interface QuizAnswers {
   name: string;
-  agree: Record<string, Agree>;
+  /** respuesta elegida en cada situación (índice de la opción) */
+  picks: Record<string, number>;
+  /** a qué dedicaría 5 horas más a la semana */
+  priority?: Priority;
   hobbies: string[];
-  familyNow?: FamilyNow;
-  familyMore?: WantMore;
   project?: { title: string; minutes: number; deadline?: string };
-  meTime?: MeTime;
   routine: Pick<Profile, 'wake' | 'bed' | 'works' | 'workStart' | 'workEnd' | 'chronotype'>;
 }
 
@@ -239,15 +316,27 @@ export const DIM_LABEL: Record<Dim, string> = {
 
 /** Puntúa cada dimensión de 0 (bien) a 1 (aquí cojeas) */
 export function scoreDims(a: QuizAnswers): Record<Dim, number> {
-  const acc: Record<Dim, number[]> = { foco: [], culpa: [], ocio: [], constancia: [], energia: [], yo: [] };
-  for (const st of STATEMENTS) {
-    const v = a.agree[st.id];
-    if (v != null) acc[st.dim].push(v / 2);
+  // cada dimensión: lo que suman tus respuestas sobre lo máximo que podían sumar
+  const got: Record<Dim, number> = { foco: 0, culpa: 0, ocio: 0, constancia: 0, energia: 0, yo: 0 };
+  const max: Record<Dim, number> = { foco: 0, culpa: 0, ocio: 0, constancia: 0, energia: 0, yo: 0 };
+  for (const q of QUESTIONS) {
+    const pick = a.picks[q.id];
+    if (pick == null) continue;
+    for (const d of Object.keys(got) as Dim[]) {
+      const top = Math.max(0, ...q.options.map((o) => o.dims[d] ?? 0));
+      if (!top) continue;
+      max[d] += top;
+      got[d] += q.options[pick]?.dims[d] ?? 0;
+    }
   }
-  if (a.familyMore) acc.culpa.push(a.familyMore === 'mucho' ? 1 : a.familyMore === 'poco' ? 0.5 : 0);
-  if (a.meTime) acc.yo.push({ nada: 1, poco: 0.7, algo: 0.3, mucho: 0 }[a.meTime]);
+  const prio: Partial<Record<Priority, Dim>> = { familia: 'culpa', aficiones: 'ocio', yo: 'yo' };
+  for (const [p, d] of Object.entries(prio) as [Priority, Dim][]) {
+    if (!a.priority) break;
+    max[d] += 0.6;
+    if (a.priority === p) got[d] += 0.6;
+  }
   const out = {} as Record<Dim, number>;
-  for (const k of Object.keys(acc) as Dim[]) out[k] = acc[k].length ? acc[k].reduce((x, y) => x + y, 0) / acc[k].length : 0;
+  for (const k of Object.keys(got) as Dim[]) out[k] = max[k] ? Math.min(1, got[k] / max[k]) : 0;
   return out;
 }
 
@@ -263,7 +352,6 @@ export function personaFor(a: QuizAnswers): Persona {
   return { ...base, scores, help: help.slice(0, 4) };
 }
 
-const FAMILY_WEEKLY: Record<FamilyNow, number> = { poco: 2, algo: 4, bastante: 8, mucho: 12 };
 
 export interface QuizPlan {
   profile: Partial<Profile>;
@@ -285,25 +373,25 @@ export function planFromQuiz(a: QuizAnswers): QuizPlan {
     values.push({ area: area as ValueGoal['area'], hours: Math.round(hours * 2) / 2, per });
   };
 
-  // familia: lo que tienes ahora y si quieres más
-  const famNow = FAMILY_WEEKLY[a.familyNow ?? 'algo'];
-  const famMult = a.familyMore === 'mucho' ? 1.5 : a.familyMore === 'poco' ? 1.25 : 1;
+  // familia: más horas si es su prioridad o si siente que no llega
+  const famNow = 4;
+  const famMult = a.priority === 'familia' ? 1.5 : s.culpa >= 0.5 ? 1.25 : 1;
   const fam = Math.max(2, Math.round(famNow * famMult));
   goal('familia', fam);
   if (famMult > 1) adjustments.push({ icon: 'familia', text: `Familia: de unas ${famNow} h a ${fam} h a la semana, reservadas como citas.` });
 
   // tiempo para ti
-  const me = { nada: 2, poco: 2, algo: 3, mucho: 3 }[a.meTime ?? 'poco'] + (s.yo >= 0.5 ? 1 : 0);
+  const me = 2 + (s.yo >= 0.5 ? 1 : 0) + (a.priority === 'yo' ? 1 : 0);
   goal('autocuidado', me);
-  if (s.yo >= 0.5) adjustments.push({ icon: 'autocuidado', text: `${me} h a la semana solo para ti, aunque sea en ratos cortos.` });
+  if (me > 2) adjustments.push({ icon: 'autocuidado', text: `${me} h a la semana solo para ti, aunque sea en ratos cortos.` });
 
   // bienestar y vida social, siempre presentes
-  goal('bienestar', s.energia >= 0.5 ? 3 : 2.5);
+  goal('bienestar', s.energia >= 0.5 || a.priority === 'yo' ? 3 : 2.5);
   goal('social', 2);
   goal('pareja', 2);
 
   // aficiones elegidas, con las horas repartidas
-  const hobbyHours = s.ocio >= 0.5 ? 4 : 2.5;
+  const hobbyHours = 2.5 + (s.ocio >= 0.5 ? 1.5 : 0) + (a.priority === 'aficiones' ? 1 : 0);
   goal('aficiones', hobbyHours);
   const picked: RecurringSuggestion[] = a.hobbies.map(
     (h) => AFICION_SUGGESTIONS.find((x) => x.title === h) ?? { title: h, icon: '', category: 'aficiones', minutes: 60, times: 1, timeOfDay: 'cualquiera' },

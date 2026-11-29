@@ -32,10 +32,17 @@ function RecurringSection({
   const ws = weekStart(today);
   const we = addDays(ws, 6);
   const missing = suggestions.filter((s) => !items.some((t) => t.title.toLowerCase() === s.title.toLowerCase()));
+  const [adding, setAdding] = useState(items.length === 0);
   return (
     <>
-      <h2 className="section-title">{title}</h2>
-      <p className="muted small section-hint">{hint}</p>
+      <div className="section-row">
+        <h2 className="section-title">{title}</h2>
+        {missing.length > 0 && (
+          <button className={`round-add ${adding ? 'on' : ''}`} aria-label={`Añadir a ${title}`} title={hint} onClick={() => setAdding((x) => !x)}>
+            <Icon name="plus" size={18} />
+          </button>
+        )}
+      </div>
       {items.length > 0 && (
         <div className="recurring-grid">
           {items.map((t) => {
@@ -68,9 +75,8 @@ function RecurringSection({
           })}
         </div>
       )}
-      {missing.length > 0 && (
+      {missing.length > 0 && adding && (
         <div className="quick-add">
-          <span className="muted small">Añadir de un toque:</span>
           <div className="chips">
             {missing.map((s) => (
               <button key={s.title} className="chip add" onClick={() => onQuickAdd(s)}>
@@ -107,7 +113,7 @@ export function GoalsView({
 }) {
   const [tuning, setTuning] = useState<Task | null>(null);
   const active = state.tasks.filter((t) => !t.archived);
-  const allFlex = active.filter((t) => t.kind === 'flexible').sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
+  const allFlex = active.filter((t) => t.kind === 'flexible' && !t.coach).sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'));
   // lo corto (≤ 1 h) son tareas sueltas; lo largo, proyectos con su progreso
   const isDone = (t: Task) => projectStatus(state, t.id, today).pct >= 1;
   const isProj = (t: Task) => t.isProject ?? t.totalMinutes > 60;
@@ -200,7 +206,6 @@ export function GoalsView({
                   <strong>{Math.round(st.pct * 100)}%</strong> · {fmtDuration(st.done)} de {fmtDuration(st.total)}
                   {days != null && st.pct < 1 && ` · ${days < 0 ? 'fecha pasada' : days === 0 ? 'vence hoy' : `quedan ${days} días`}`}
                 </span>
-                <span className="project-phrase">{st.phrase}</span>
                 <ConflictBox state={state} taskId={t.id} onFix={onFix} />
               </span>
               <span className="chev">›</span>

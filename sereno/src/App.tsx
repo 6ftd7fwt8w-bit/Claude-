@@ -45,6 +45,7 @@ import {
 } from './native';
 import { recurringToTask } from './components/Onboarding';
 import { ProfileQuiz } from './components/ProfileQuiz';
+import { Tour } from './components/Tour';
 import { applyPalette, type PaletteId } from './lib/palettes';
 import { applyCombo, autoCoach } from './lib/coach';
 import { ProjectSheet } from './components/ProjectSheet';
@@ -421,7 +422,7 @@ export default function App() {
         <span>Añadir</span>
       </button>
 
-      <nav className="tabbar">
+      <nav className="tabbar" data-tour="tabs">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -652,6 +653,7 @@ export default function App() {
         />
       )}
       {modal === 'breathe' && <Breathe onClose={() => setModal(null)} />}
+      {!state.seenTour && modal === null && tab === 'hoy' && !celebration && <Tour onClose={() => rawAct((s) => ({ ...s, seenTour: true }))} />}
       {modal === 'mind' && (
         <MindSheet state={state} today={today} onClose={() => setModal(null)} onRecharge={(id) => say(act((st, ctx) => addRechargeBefore(st, id, ctx)))} />
       )}

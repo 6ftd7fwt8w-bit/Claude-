@@ -297,6 +297,16 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Los valores, hábitos, aficiones y proyecto se ajustan solos según tu perfil |
 | ✅ | **Coach automático**: combina solo tus tareas de los próximos 7 días (mueve lo que ya tienes o añade cosas cortas). Si luego lo cambias, respeta tu decisión. Se puede apagar en ⚙ |
 
+## 14. Novedades v14: test de 10 preguntas, app más visual y recorrido
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Pantalla **«Antes de empezar»**: para qué es el test (analizar tu perfil, conseguir tus objetivos sin sacrificar familia, descanso ni aficiones, y un plan a tu medida) |
+| ✅ | **10 preguntas** menos obvias: 8 situaciones («Te cancelan un plan…», «¿Alguna vez has…?», «Estás cenando y te llega un mensaje del trabajo…»), a qué dedicarías 5 horas más y tus aficiones |
+| ✅ | Progreso tipo juego: barra, contador «3/10», gotas, ánimos («¡Mitad del camino!») y un dato curioso con su estudio en cada respuesta |
+| ✅ | Interior más visual: coach en tarjetas deslizables (el porqué al tocarlas), valores como anillos de colores, menos textos de ayuda y «añadir» plegado en Objetivos |
+| ✅ | **Recorrido opcional de 5 pasos** al empezar (cabecera, añadir, coach, tu día y pestañas), con foco en cada zona y botón Saltar |
+
 ---
 
 ## Hoja de ruta técnica

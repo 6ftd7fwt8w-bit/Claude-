@@ -7,17 +7,15 @@ import { parseQuick } from '../lib/parse';
 import {
   DIM_LABEL,
   DROPS_PER_ANSWER,
-  QUICK_FACTS,
-  STATEMENTS,
+  PRIORITIES,
+  QUESTIONS,
+  SCHEDULE_FACT,
   planFromQuiz,
-  type Agree,
   type Curiosity,
   type Dim,
-  type FamilyNow,
-  type MeTime,
   type Persona,
+  type Priority,
   type QuizAnswers,
-  type WantMore,
 } from '../lib/quiz';
 import { fmtDuration, todayKey } from '../lib/time';
 import { CatIcon, Icon, type IconName } from './Icons';
@@ -26,36 +24,27 @@ import { TimeInput } from './ui';
 
 type Step =
   | { kind: 'hola' }
-  | { kind: 'nombre' }
-  | { kind: 'frase'; index: number }
+  | { kind: 'intro' }
+  | { kind: 'pregunta'; index: number }
+  | { kind: 'prioridad' }
   | { kind: 'aficiones' }
-  | { kind: 'familia' }
-  | { kind: 'proyecto' }
-  | { kind: 'paraTi' }
   | { kind: 'horario' }
   | { kind: 'analisis' }
   | { kind: 'resultado' };
 
 const STEPS: Step[] = [
   { kind: 'hola' },
-  { kind: 'nombre' },
-  ...STATEMENTS.slice(0, 4).map((_, index): Step => ({ kind: 'frase', index })),
+  { kind: 'intro' },
+  ...QUESTIONS.map((_, index): Step => ({ kind: 'pregunta', index })),
+  { kind: 'prioridad' },
   { kind: 'aficiones' },
-  ...STATEMENTS.slice(4).map((_, k): Step => ({ kind: 'frase', index: k + 4 })),
-  { kind: 'familia' },
-  { kind: 'proyecto' },
-  { kind: 'paraTi' },
   { kind: 'horario' },
   { kind: 'analisis' },
   { kind: 'resultado' },
 ];
-const QUESTIONS = STEPS.filter((s) => !['hola', 'analisis', 'resultado'].includes(s.kind)).length;
-
-const AGREE: { v: Agree; label: string }[] = [
-  { v: 2, label: 'Sí, totalmente' },
-  { v: 1, label: 'A veces' },
-  { v: 0, label: 'No, para nada' },
-];
+/** las 10 preguntas del test (el horario es un detalle final, no cuenta) */
+const TOTAL = QUESTIONS.length + 2;
+const CHEERS = ['¡Bien!', '¡Genial!', '¡Muy interesante!', '¡Sigue así!', '¡Mitad del camino!', '¡Vas muy bien!', '¡Me encanta!', '¡Ya casi!', '¡Casi lo tienes!', '¡Última!'];
 
 export interface QuizResult {
   persona: Persona;
@@ -77,7 +66,7 @@ export function ProfileQuiz({
   const [bump, setBump] = useState(0);
   const [a, setA] = useState<QuizAnswers>({
     name: '',
-    agree: {},
+    picks: {},
     hobbies: [],
     routine: {
       wake: DEFAULT_PROFILE.wake,
@@ -90,8 +79,10 @@ export function ProfileQuiz({
   });
   const [projectText, setProjectText] = useState('');
   const [projectHours, setProjectHours] = useState(10);
+  const [answered, setAnswered] = useState(0);
   const step = STEPS[i];
-  const asked = Math.min(QUESTIONS, Math.max(0, i - 1));
+  const qNum = step.kind === 'pregunta' ? step.index + 1 : step.kind === 'prioridad' ? TOTAL - 1 : step.kind === 'aficiones' ? TOTAL : TOTAL;
+  const progress = step.kind === 'horario' ? 1 : (qNum - 1 + (fact ? 1 : 0)) / TOTAL;
 
   const next = () => {
     setFact(null);
@@ -100,6 +91,7 @@ export function ProfileQuiz({
   };
   const reward = (f?: Curiosity) => {
     setDrops((d) => d + DROPS_PER_ANSWER);
+    setAnswered((n) => n + 1);
     setBump((b) => b + 1);
     if (f) setFact(f);
     else next();
@@ -115,14 +107,15 @@ export function ProfileQuiz({
 
   return (
     <div className="quiz">
-      {step.kind !== 'hola' && step.kind !== 'analisis' && step.kind !== 'resultado' && (
+      {(step.kind === 'pregunta' || step.kind === 'prioridad' || step.kind === 'aficiones' || step.kind === 'horario') && (
         <div className="quiz-top">
           <button className="quiz-back" aria-label="Atrás" onClick={() => (setFact(null), setI((x) => Math.max(0, x - 1)))}>
             ‹
           </button>
           <span className="quiz-bar">
-            <span style={{ width: `${(asked / QUESTIONS) * 100}%` }} />
+            <span style={{ width: `${Math.max(4, progress * 100)}%` }} />
           </span>
+          <span className="quiz-count">{step.kind === 'horario' ? '✓' : `${qNum}/${TOTAL}`}</span>
           <span className="quiz-drops" key={bump}>
             <Icon name="drop" size={16} /> {drops}
           </span>
@@ -152,30 +145,66 @@ export function ProfileQuiz({
           </div>
         )}
 
-        {step.kind === 'nombre' && (
-          <QuizCard icon="person" kicker="Empecemos" title="¿Cómo te llamas?">
-            <input
-              className="quiz-input"
-              autoFocus
-              value={a.name}
-              placeholder="Tu nombre"
-              onChange={(e) => set({ name: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && reward()}
-            />
-          </QuizCard>
+        {step.kind === 'intro' && (
+          <div className="quiz-intro">
+            <p className="quiz-kicker">Antes de empezar</p>
+            <h2 className="quiz-title">Vamos a descubrir cómo te organizas de verdad</h2>
+            <ul className="intro-list">
+              <li>
+                <span className="intro-ico">
+                  <Icon name="spark" size={22} />
+                </span>
+                <span>
+                  <strong>Analizo tu perfil</strong> para ver dónde se te escapan el tiempo y la energía.
+                </span>
+              </li>
+              <li>
+                <span className="intro-ico">
+                  <Icon name="balance" size={22} />
+                </span>
+                <span>
+                  <strong>Consigues tus objetivos</strong> sin sacrificar a tu familia, tu descanso ni lo que te gusta.
+                </span>
+              </li>
+              <li>
+                <span className="intro-ico">
+                  <Icon name="calendar" size={22} />
+                </span>
+                <span>
+                  <strong>Te preparo un plan a tu medida</strong> que se adapta cada día a tu energía.
+                </span>
+              </li>
+            </ul>
+            <div className="intro-pills">
+              <span>
+                <Icon name="star" size={14} /> 10 preguntas
+              </span>
+              <span>
+                <Icon name="clock" size={14} /> 2 minutos
+              </span>
+              <span>
+                <Icon name="drop" size={14} /> Gotas de premio
+              </span>
+            </div>
+            <label className="field">
+              <span>¿Cómo te llamas?</span>
+              <input className="quiz-input" value={a.name} placeholder="Tu nombre" onChange={(e) => set({ name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && next()} />
+            </label>
+            <p className="muted small">No hay respuestas buenas ni malas: responde lo primero que te venga.</p>
+          </div>
         )}
 
-        {step.kind === 'frase' && (
-          <QuizCard icon={STATEMENTS[step.index].icon} kicker="¿Te sientes identificado/a?" quote={STATEMENTS[step.index].text}>
+        {step.kind === 'pregunta' && (
+          <QuizCard icon={QUESTIONS[step.index].icon} kicker={QUESTIONS[step.index].kicker} title={QUESTIONS[step.index].text}>
             <div className="quiz-options">
-              {AGREE.map((o) => (
+              {QUESTIONS[step.index].options.map((o, k) => (
                 <button
-                  key={o.v}
-                  className={`quiz-option ${a.agree[STATEMENTS[step.index].id] === o.v ? 'on' : ''}`}
+                  key={o.label}
+                  className={`quiz-option ${a.picks[QUESTIONS[step.index].id] === k ? 'on' : ''}`}
                   disabled={!!fact}
                   onClick={() => {
-                    set({ agree: { ...a.agree, [STATEMENTS[step.index].id]: o.v } });
-                    reward(STATEMENTS[step.index].fact);
+                    set({ picks: { ...a.picks, [QUESTIONS[step.index].id]: k } });
+                    reward(QUESTIONS[step.index].fact);
                   }}
                 >
                   {o.label}
@@ -185,8 +214,41 @@ export function ProfileQuiz({
           </QuizCard>
         )}
 
+        {step.kind === 'prioridad' && (
+          <QuizCard icon="star" kicker="Si pudieras…" title="Si tuvieras 5 horas más cada semana, ¿a qué las dedicarías?">
+            <div className="quiz-options">
+              {PRIORITIES.map((pr) => (
+                <button
+                  key={pr.id}
+                  className={`quiz-option with-ico ${a.priority === pr.id ? 'on' : ''}`}
+                  disabled={!!fact}
+                  onClick={() => {
+                    set({ priority: pr.id as Priority });
+                    if (pr.id !== 'proyecto') reward(pr.fact);
+                  }}
+                >
+                  <Icon name={pr.icon} size={22} /> {pr.label}
+                </button>
+              ))}
+            </div>
+            {a.priority === 'proyecto' && !fact && (
+              <div className="quiz-follow">
+                <p className="quiz-sub">¿Cuál es?</p>
+                <input className="quiz-input" autoFocus value={projectText} placeholder="Ej.: Escribir mi libro, aprender inglés…" onChange={(e) => setProjectText(e.target.value)} />
+                <div className="chips">
+                  {[5, 10, 20, 40, 80].map((h) => (
+                    <button key={h} className={`chip ${projectHours === h ? 'on' : ''}`} onClick={() => setProjectHours(h)}>
+                      {h} h en total
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </QuizCard>
+        )}
+
         {step.kind === 'aficiones' && (
-          <QuizCard icon="aficiones" kicker="Para ti" title="Elige hasta 3 aficiones que te gustaría hacer y nunca encuentras tiempo">
+          <QuizCard icon="aficiones" kicker="La última" title="Elige hasta 3 cosas que te encantaría hacer más">
             <div className="quiz-hobbies">
               {AFICION_SUGGESTIONS.map((h) => {
                 const on = a.hobbies.includes(h.title);
@@ -206,103 +268,8 @@ export function ProfileQuiz({
           </QuizCard>
         )}
 
-        {step.kind === 'familia' && (
-          <QuizCard icon="familia" kicker="Tu gente" title="¿Cuánto tiempo pasas con tu familia o tu pareja a la semana?">
-            <div className="quiz-options grid2">
-              {(
-                [
-                  ['poco', 'Menos de 2 h'],
-                  ['algo', 'De 2 a 5 h'],
-                  ['bastante', 'De 5 a 10 h'],
-                  ['mucho', 'Más de 10 h'],
-                ] as [FamilyNow, string][]
-              ).map(([v, l]) => (
-                <button key={v} className={`quiz-option ${a.familyNow === v ? 'on' : ''}`} onClick={() => set({ familyNow: v })}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            {a.familyNow && (
-              <div className="quiz-follow">
-                <p className="quiz-sub">¿Te gustaría que fuera más?</p>
-                <div className="quiz-options">
-                  {(
-                    [
-                      ['mucho', 'Sí, bastante más'],
-                      ['poco', 'Un poco más'],
-                      ['no', 'Está bien así'],
-                    ] as [WantMore, string][]
-                  ).map(([v, l]) => (
-                    <button
-                      key={v}
-                      className={`quiz-option ${a.familyMore === v ? 'on' : ''}`}
-                      disabled={!!fact}
-                      onClick={() => {
-                        set({ familyMore: v });
-                        reward(QUICK_FACTS.familia);
-                      }}
-                    >
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </QuizCard>
-        )}
-
-        {step.kind === 'proyecto' && (
-          <QuizCard icon="proyectos" kicker="Tu reto" title="¿En qué proyecto te gustaría avanzar?">
-            <input
-              className="quiz-input"
-              value={projectText}
-              placeholder="Ej.: Escribir mi libro, aprender inglés…"
-              onChange={(e) => setProjectText(e.target.value)}
-            />
-            {projectText.trim() && (
-              <div className="quiz-follow">
-                <p className="quiz-sub">¿Cuántas horas crees que necesita en total?</p>
-                <div className="chips">
-                  {[5, 10, 20, 40, 80].map((h) => (
-                    <button key={h} className={`chip ${projectHours === h ? 'on' : ''}`} onClick={() => setProjectHours(h)}>
-                      {h} h
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </QuizCard>
-        )}
-
-        {step.kind === 'paraTi' && (
-          <QuizCard icon="autocuidado" kicker="Tú" title="¿Cuánto tiempo a la semana te dedicas solo a ti?">
-            <div className="quiz-options grid2">
-              {(
-                [
-                  ['nada', 'Casi nada'],
-                  ['poco', '1 o 2 horas'],
-                  ['algo', '3 a 5 horas'],
-                  ['mucho', 'Más de 5 horas'],
-                ] as [MeTime, string][]
-              ).map(([v, l]) => (
-                <button
-                  key={v}
-                  className={`quiz-option ${a.meTime === v ? 'on' : ''}`}
-                  disabled={!!fact}
-                  onClick={() => {
-                    set({ meTime: v });
-                    reward(QUICK_FACTS.paraTi);
-                  }}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          </QuizCard>
-        )}
-
         {step.kind === 'horario' && (
-          <QuizCard icon="clock" kicker="Último paso" title="Tu día en tres datos">
+          <QuizCard icon="clock" kicker="¡Test completado! Un último detalle" title="Tu día en tres datos">
             <div className="row2">
               <TimeInput label="Me levanto" value={a.routine.wake} onChange={(wake) => setRoutine({ wake })} />
               <TimeInput label="Me acuesto" value={a.routine.bed} onChange={(bed) => setRoutine({ bed })} />
@@ -340,7 +307,6 @@ export function ProfileQuiz({
                 ))}
               </div>
             </div>
-            <p className="muted small">Comidas, desplazamientos y el resto lo ajustas cuando quieras en ⚙.</p>
           </QuizCard>
         )}
 
@@ -357,51 +323,34 @@ export function ProfileQuiz({
               Empezar el test
             </button>
           )}
-          {step.kind === 'nombre' && (
-            <button className="btn primary wide" onClick={() => reward()}>
-              {a.name.trim() ? 'Continuar' : 'Prefiero no decirlo'}
+          {step.kind === 'intro' && (
+            <button className="btn primary wide" onClick={next}>
+              ¡Vamos allá!
+            </button>
+          )}
+          {step.kind === 'prioridad' && a.priority === 'proyecto' && (
+            <button
+              className="btn primary wide"
+              onClick={() => {
+                if (projectText.trim()) {
+                  const q = parseQuick(projectText, todayKey());
+                  set({ project: { title: q.title || projectText.trim(), minutes: q.totalMinutes ?? projectHours * 60, deadline: q.deadline } });
+                }
+                reward(PRIORITIES.find((x) => x.id === 'proyecto')!.fact);
+              }}
+            >
+              {projectText.trim() ? 'Continuar' : 'Prefiero no decirlo'}
             </button>
           )}
           {step.kind === 'aficiones' && (
             <>
-              <button className="btn primary wide" disabled={!a.hobbies.length} onClick={() => reward(QUICK_FACTS.aficiones)}>
-                Continuar {a.hobbies.length ? `(${a.hobbies.length}/3)` : ''}
-              </button>
-              <button className="btn ghost wide" onClick={next}>
-                Saltar
+              <button className="btn primary wide" onClick={() => reward(a.hobbies.length ? PRIORITIES[1].fact : undefined)}>
+                {a.hobbies.length ? `Continuar (${a.hobbies.length}/3)` : 'Ninguna por ahora'}
               </button>
             </>
-          )}
-          {step.kind === 'familia' && (
-            <button className="btn ghost wide" onClick={next}>
-              Saltar
-            </button>
-          )}
-          {step.kind === 'proyecto' && (
-            <>
-              <button
-                className="btn primary wide"
-                disabled={!projectText.trim()}
-                onClick={() => {
-                  const q = parseQuick(projectText, todayKey());
-                  set({ project: { title: q.title || projectText.trim(), minutes: q.totalMinutes ?? projectHours * 60, deadline: q.deadline } });
-                  reward(QUICK_FACTS.proyecto);
-                }}
-              >
-                Continuar
-              </button>
-              <button className="btn ghost wide" onClick={next}>
-                Ahora no
-              </button>
-            </>
-          )}
-          {step.kind === 'paraTi' && (
-            <button className="btn ghost wide" onClick={next}>
-              Saltar
-            </button>
           )}
           {step.kind === 'horario' && (
-            <button className="btn primary wide" onClick={() => reward(QUICK_FACTS.horario)}>
+            <button className="btn primary wide" onClick={() => setFact(SCHEDULE_FACT)}>
               Ver mi perfil
             </button>
           )}
@@ -416,11 +365,14 @@ export function ProfileQuiz({
       {fact && (
         <div className="quiz-fact" role="status">
           <div className="quiz-fact-head">
-            <span className="quiz-fact-badge">
-              <Icon name="drop" size={16} /> +{DROPS_PER_ANSWER} gotas
-            </span>
-            <strong>¿Sabías que…?</strong>
+            {step.kind !== 'horario' && (
+              <span className="quiz-fact-badge">
+                <Icon name="drop" size={16} /> +{DROPS_PER_ANSWER} gotas
+              </span>
+            )}
+            <strong>{step.kind === 'horario' ? '¡Listo!' : CHEERS[Math.min(CHEERS.length - 1, answered - 1)] ?? '¡Bien!'}</strong>
           </div>
+          <p className="quiz-fact-k">¿Sabías que…?</p>
           <p>{fact.text}</p>
           <small>{fact.source}</small>
           <button className="btn quiz-fact-go wide" onClick={next}>

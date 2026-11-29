@@ -123,10 +123,10 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
     const title = mine?.task.title ?? fresh.title;
     const t = target.task.title;
     const headline = {
-      mover: `${title} justo antes de «${t}»`,
-      respirar: `${fmtDuration(minutes)} de calma antes de «${t}»`,
-      paseo: `Un paseo verde después de «${t}»`,
-      crear: `Camina un poco antes de «${t}»`,
+      mover: `Muévete antes de «${t}»`,
+      respirar: `Respira antes de «${t}»`,
+      paseo: `Paseo verde tras «${t}»`,
+      crear: `Camina antes de «${t}»`,
       siesta: '',
       pausas: '',
       movil: '',
@@ -175,7 +175,7 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
         rule: 'siesta',
         partner: { title: 'Siesta corta (10 min)', minutes: 15, category: 'autocuidado', start, when: 'hueco' },
         done: false,
-        headline: `Siesta de 10 minutos a las ${minToHm(start)}`,
+        headline: 'Siesta corta tras comer',
         why: 'Hoy vas con poca energía. Una siesta cortita (no más de 20 min) te despeja sin dejarte aturdido.',
       });
     }
@@ -188,7 +188,7 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
       rule: 'pausas',
       focus: long,
       done: false,
-      headline: `Haz una micro-pausa a mitad de «${long.task.title}»`,
+      headline: `Micro-pausa en «${long.task.title}»`,
       why: `Son ${fmtDuration(long.session.duration)} seguidos: levántate 5 minutos hacia las ${minToHm(long.session.start + Math.round(long.session.duration / 2))}, bebe agua y estira.`,
     });
   }
@@ -198,7 +198,7 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
       rule: 'movil',
       focus: focus[0],
       done: false,
-      headline: 'Durante tu foco, el móvil en otra habitación',
+      headline: 'Móvil fuera mientras te concentras',
       why: 'No basta con ponerlo boca abajo: tenerlo a la vista ya consume atención.',
     });
   }
@@ -227,6 +227,7 @@ export function applyCombo(state: AppState, c: CoachCombo, ctx: Ctx): Result {
     sessionMinutes: part.minutes,
     deadline: date,
     createdAt: ctx.today,
+    coach: true,
   };
   const session: Session = { id: uid(), taskId: task.id, date, start: part.start, duration: part.minutes, status: 'planned', pinned: true };
   const r = { state: { ...base, tasks: [...base.tasks, task], sessions: [...base.sessions, session] } };

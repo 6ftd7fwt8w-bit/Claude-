@@ -10,7 +10,7 @@ import { CatMark, EnergyIcon, Icon } from './Icons';
 import { DayAgenda, freeGaps, type Block } from './DayAgenda';
 import { mindIndex } from '../lib/mind';
 import { PALETTES, type PaletteId } from '../lib/palettes';
-import { AddHint, AskBar } from './AskBar';
+import { AskBar } from './AskBar';
 import { CoachCard } from './CoachCard';
 import { DayTimeline } from './DayTimeline';
 import { coachCombos, comboLinks, type CoachCombo } from '../lib/coach';
@@ -225,7 +225,7 @@ function TodaySummary({
   const m = mindIndex(state, today);
   const pct = total ? done / total : 0;
   return (
-    <section className="hero">
+    <section className="hero" data-tour="hero">
       <HeroScene />
       <div className="hero-row">
         <div className="hero-stat">
@@ -248,7 +248,7 @@ function TodaySummary({
         <span style={{ width: `${Math.round(pct * 100)}%` }} />
       </div>
       <button className="hero-help" onClick={() => setHelp((h) => !h)} aria-expanded={help}>
-        {total === 0 ? 'Nada planificado hoy' : `${Math.round(pct * 100)}% de tu día completado`} · ¿Qué es «libre»?
+        {total === 0 ? 'Día libre' : `${Math.round(pct * 100)} % hecho`} · ⓘ
       </button>
       {help && (
         <p className="hero-help-text">
@@ -324,26 +324,16 @@ export function TodayView(props: Props) {
         <p className="today-phrase">{phraseOfDay(today)}</p>
       </header>
 
-      <AskBar onSubmit={(t) => props.onCapture(t)} onOpen={() => props.onCapture()} />
-      {!state.seenAddHint && (
-        <AddHint
-          onTry={(t) => {
-            props.onHintSeen();
-            props.onCapture(t);
-          }}
-          onClose={props.onHintSeen}
-        />
-      )}
+      <div data-tour="anadir">
+        <AskBar onSubmit={(t) => props.onCapture(t)} onOpen={() => props.onCapture()} />
+      </div>
 
       <TodaySummary state={state} today={today} done={done} total={sessions.length} onOpenMind={props.onOpenMind} />
 
       <CoachCard state={state} {...coachFor(state, today)} onApply={props.onApplyCombo} onApplyAll={props.onApplyAll} />
 
       <div className="agenda-head">
-        <div>
-          <h2 className="section-title">Tu día</h2>
-          <span className="muted small">{view === 'linea' ? 'Toca un hueco para llenarlo' : 'Toca una hora para añadir'}</span>
-        </div>
+        <h2 className="section-title">Tu día</h2>
         <div className="segmented two mini-seg" role="tablist" aria-label="Vista del día">
           <button className={view === 'linea' ? 'on' : ''} onClick={() => setView('linea')}>
             Línea
@@ -356,7 +346,7 @@ export function TodayView(props: Props) {
       {main.length === 0 && routines.length === 0 && (
         <p className="empty small-empty">Hoy no tienes nada planificado. Escribe arriba lo que tengas en mente y lo coloco.</p>
       )}
-      <div className="card agenda-card">
+      <div className="card agenda-card" data-tour="dia">
         {view === 'linea' ? (
           <DayTimeline
             state={state}

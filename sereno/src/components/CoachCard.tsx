@@ -9,13 +9,12 @@ const TIP_ICON: Partial<Record<CoachCombo['rule'], IconName>> = { pausas: 'coffe
 
 /** «Tu coach de hoy»: combinaciones de tus tareas que te dejan la mente mejor preparada */
 export function CoachCard({
-  state,
   combos,
   dayLabel,
   onApply,
   onApplyAll,
 }: {
-  state: AppState;
+  state?: AppState;
   combos: CoachCombo[];
   /** si las combinaciones son de otro día («mañana», «el miércoles») */
   dayLabel?: string;
@@ -27,86 +26,79 @@ export function CoachCard({
   const list = combos.filter((c) => !hidden.includes(c.id));
   if (!list.length) return null;
   const pending = list.filter((c) => c.partner && !c.done);
+  const sel = list.find((c) => c.id === open);
   return (
-    <section className="coach">
+    <section className="coach" data-tour="coach">
       <div className="coach-head">
         <span className="coach-avatar" aria-hidden="true">
           <Icon name="spark" size={20} />
         </span>
-        <div className="grow">
-          <p className="h3">Tu coach {dayLabel ? `para ${dayLabel}` : 'de hoy'}</p>
-          <p className="muted small">
-            {dayLabel ? 'Hoy no tienes bloques de foco. Te dejo preparado lo siguiente:' : state.profile?.autoCoach === false ? 'Combino tus cosas para que llegues con la mente a punto.' : 'Lo combino yo solo. Si algo no te encaja, muévelo y lo respeto.'}
-          </p>
-        </div>
+        <p className="h3 grow">Tu coach</p>
+        {dayLabel && <span className="coach-day">{dayLabel}</span>}
+        {pending.length > 1 && (
+          <button className="btn primary small-btn" onClick={() => onApplyAll(pending)}>
+            Combinar todo
+          </button>
+        )}
       </div>
-      {pending.length > 1 && (
-        <button className="btn primary wide coach-all" onClick={() => onApplyAll(pending)}>
-          <Icon name="spark" size={16} /> Combinar todo ({pending.length})
-        </button>
-      )}
-      <div className="coach-list">
+      <div className="coach-rail">
         {list.map((c) => {
           const study = STUDIES[c.rule];
           const focusColor = c.focus ? taskColor(c.focus.task) : undefined;
-          const partnerBadge = c.partner && (
-            <span className="combo-node">
-              <CatIcon cat={c.partner.category} title={c.partner.title} size={38} />
-              <small>{fmtDuration(c.partner.minutes)}</small>
-            </span>
-          );
-          const focusBadge = c.focus && c.partner && (
-            <span className="combo-node">
-              <CatIcon cat={c.focus.task.category} title={c.focus.task.title} color={focusColor} size={38} />
-              <small>{fmtDuration(c.focus.session.duration)}</small>
-            </span>
-          );
+          const partnerBadge = c.partner && <CatIcon cat={c.partner.category} title={c.partner.title} size={34} />;
+          const focusBadge = c.focus && c.partner && <CatIcon cat={c.focus.task.category} title={c.focus.task.title} color={focusColor} size={34} />;
           return (
-            <article key={c.id} className={`combo ${c.done ? 'done' : ''}`} style={{ '--c': focusColor ?? 'var(--accent)' } as CSSProperties}>
+            <article
+              key={c.id}
+              className={`combo-tile ${c.done ? 'done' : ''} ${open === c.id ? 'open' : ''}`}
+              style={{ '--c': focusColor ?? 'var(--accent)' } as CSSProperties}
+              onClick={() => setOpen(open === c.id ? null : c.id)}
+            >
               <div className="combo-top">
                 {c.partner && c.focus ? (
                   <div className="combo-chain" aria-hidden="true">
                     {c.partner.when === 'despues' ? focusBadge : partnerBadge}
-                    <span className="combo-arrow">
-                      <i />
-                    </span>
+                    <span className="combo-plus">→</span>
                     {c.partner.when === 'despues' ? partnerBadge : focusBadge}
                   </div>
                 ) : (
                   <span className="combo-tip-icon" aria-hidden="true">
-                    <Icon name={TIP_ICON[c.rule] ?? 'spark'} size={22} />
+                    <Icon name={TIP_ICON[c.rule] ?? 'spark'} size={20} />
                   </span>
                 )}
                 {study.stat && <span className="combo-stat">{study.stat}</span>}
               </div>
               <p className="combo-title">{c.headline}</p>
-              <p className="combo-why">{c.why}</p>
-              {open === c.id && (
-                <div className="combo-study">
-                  <p>
-                    <Icon name="book" size={14} /> {study.finding}
-                  </p>
-                  <small>{study.source}</small>
-                </div>
-              )}
-              <div className="combo-actions">
-                <button className="link" onClick={() => setOpen(open === c.id ? null : c.id)}>
-                  {open === c.id ? 'Ocultar estudio' : '¿En qué se basa?'}
-                </button>
+              <div className="combo-foot">
+                {c.partner && <span className="combo-time">{minToHm(c.partner.start)} · {fmtDuration(c.partner.minutes)}</span>}
                 <span className="grow" />
                 {c.partner ? (
                   c.done ? (
-                    <span className="combo-done">
-                      <Icon name="check" size={14} /> Combinado
+                    <span className="combo-ok" aria-label="Combinado">
+                      <Icon name="check" size={14} />
                     </span>
                   ) : (
-                    <button className="btn soft small-btn" onClick={() => onApply(c)}>
-                      {c.partner.session ? 'Combinar' : 'Añadir'} a las {minToHm(c.partner.start)}
+                    <button
+                      className="combo-add"
+                      aria-label={`Combinar a las ${minToHm(c.partner.start)}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onApply(c);
+                      }}
+                    >
+                      <Icon name="plus" size={16} />
                     </button>
                   )
                 ) : (
-                  <button className="btn soft small-btn" onClick={() => setHidden((h) => [...h, c.id])}>
-                    Entendido
+                  <button
+                    className="combo-add soft"
+                    aria-label="Entendido"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHidden((h) => [...h, c.id]);
+                    }}
+                  >
+                    <Icon name="check" size={14} />
                   </button>
                 )}
               </div>
@@ -114,7 +106,15 @@ export function CoachCard({
           );
         })}
       </div>
-      {state.profile && <p className="coach-foot muted small">Basado en estudios publicados. Orientativo, no es consejo médico.</p>}
+      {sel && (
+        <div className="combo-study">
+          <p className="combo-why">{sel.why}</p>
+          <p>
+            <Icon name="book" size={14} /> {STUDIES[sel.rule].finding}
+          </p>
+          <small>{STUDIES[sel.rule].source} · orientativo, no es consejo médico</small>
+        </div>
+      )}
     </section>
   );
 }
