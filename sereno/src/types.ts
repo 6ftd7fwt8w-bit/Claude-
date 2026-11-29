@@ -200,6 +200,8 @@ export interface Profile {
   weekendSlots?: { day: 0 | 6; part: 'manana' | 'tarde' | 'noche' }[];
   /** planificar también las tareas del trabajo (autónomos, artistas…) dentro del horario laboral */
   planWork?: boolean;
+  /** el coach combina solo tus tareas (por defecto, sí) */
+  autoCoach?: boolean;
   createdAt: string;
 }
 
@@ -236,6 +238,10 @@ export interface AppState {
   palette?: PaletteId;
   /** ya ha visto la explicación de cómo añadir cosas */
   seenAddHint?: boolean;
+  /** perfil sacado del test inicial */
+  persona?: { id: string; name: string; tagline: string; scores: Record<string, number> };
+  /** combinaciones del coach ya aplicadas (o descartadas): no se vuelven a tocar solas */
+  coachApplied?: string[];
 }
 
 /** Cómo fue un día: se guarda al pasar al siguiente, porque lo no hecho se recoloca */

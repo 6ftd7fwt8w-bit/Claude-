@@ -7,7 +7,7 @@
  */
 import type { AppState, CategoryId, Session, Task } from '../types';
 import { baseBusy, uid, energyFor, mealsFor, moveSession, relaxStart, sessionsOn, type Ctx, type Result } from './scheduler';
-import { fmtDuration, minToHm } from './time';
+import { addDays, fmtDuration, minToHm } from './time';
 
 export type CoachRuleId = 'mover' | 'respirar' | 'paseo' | 'crear' | 'siesta' | 'pausas' | 'movil';
 
@@ -238,4 +238,33 @@ export function comboLinks(state: AppState, date: string, ctx: Ctx): Map<string,
   const links = new Map<string, CoachRuleId>();
   for (const c of coachCombos(state, date, { ...ctx, now: 0 })) if (c.done && c.partner?.session && c.focus) links.set(c.partner.when === 'antes' ? c.focus.session.id : c.partner.session.id, c.rule);
   return links;
+}
+
+/** Lo que el coach combina solo (la siesta y los consejos se quedan como sugerencia) */
+export const AUTO_RULES: CoachRuleId[] = ['mover', 'respirar', 'crear', 'paseo'];
+
+/**
+ * Coach automático: aplica las combinaciones de los próximos días sin que tengas que pulsar nada.
+ * Cada combinación se aplica una sola vez: si luego la mueves, el coach respeta tu decisión.
+ */
+export function autoCoach(state: AppState, ctx: Ctx, days = 7): { state: AppState; applied: CoachCombo[] } {
+  if (!state.profile || state.profile.autoCoach === false) return { state, applied: [] };
+  let s = state;
+  const seen = new Set(state.coachApplied ?? []);
+  const applied: CoachCombo[] = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(ctx.today, i);
+    for (let guard = 0; guard < 4; guard++) {
+      // solo mueve lo que ya tienes o añade cosas cortas (≤ 15 min); lo demás queda como sugerencia
+      const next = coachCombos(s, date, ctx).find(
+        (c) => c.partner && !c.done && AUTO_RULES.includes(c.rule) && !seen.has(c.id) && (!!c.partner.session || c.partner.minutes <= 15),
+      );
+      if (!next) break;
+      s = applyCombo(s, next, ctx).state;
+      seen.add(next.id);
+      applied.push(next);
+    }
+  }
+  if (!applied.length) return { state, applied };
+  return { state: { ...s, coachApplied: [...seen].slice(-300) }, applied };
 }

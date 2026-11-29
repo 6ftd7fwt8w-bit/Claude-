@@ -286,6 +286,17 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | **Estilo Calma** (por defecto): azul cielo de día y azul noche; cabecera con montañas y el sol o la luna (con estrellas) según la hora |
 | ✅ | Respiración a pantalla completa con círculo que crece y ondas |
 
+## 13. Novedades v13: test de perfil tipo juego y coach automático
+
+| | Funcionalidad |
+|---|---|
+| ✅ | **Test de perfil** en vez de encuesta: 7 frases («¿Te sientes identificado/a?») con respuestas de un toque |
+| ✅ | Después de cada respuesta, un **dato curioso** con su estudio (falacia de la planificación, efecto Zeigarnik, sueño, ocio y estrés…) y **+5 gotas** para el bonsái |
+| ✅ | 4 preguntas rápidas que se pueden saltar: hasta 3 aficiones, tiempo con la familia (¿quieres más?), un proyecto y tiempo para ti; y tu horario en tres datos |
+| ✅ | **Tu perfil** (Talento disperso, Malabarista culpable, El que siempre se deja para después, Arrancador nato, Batería en reserva, Cuidador sin tiempo para sí o Equilibrista), con «Dónde cojeas», «Cómo te voy a ayudar» y «Lo que ya he ajustado en tu plan» |
+| ✅ | Los valores, hábitos, aficiones y proyecto se ajustan solos según tu perfil |
+| ✅ | **Coach automático**: combina solo tus tareas de los próximos 7 días (mueve lo que ya tienes o añade cosas cortas). Si luego lo cambias, respeta tu decisión. Se puede apagar en ⚙ |
+
 ---
 
 ## Hoja de ruta técnica

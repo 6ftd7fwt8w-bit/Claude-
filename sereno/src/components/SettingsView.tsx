@@ -60,6 +60,10 @@ export function SettingsView({
         <NumberChips value={p.defaultEnergy} options={[40, 50, 60, 70, 80]} onChange={(defaultEnergy) => set({ defaultEnergy })} fmt={(v) => `${v}%`} />
       </div>
       <label className="toggle">
+        <input type="checkbox" checked={p.autoCoach !== false} onChange={(e) => set({ autoCoach: e.target.checked })} />
+        <span>Coach automático: combina solo mis tareas (moverme antes del foco, respirar, un paseo después…)</span>
+      </label>
+      <label className="toggle">
         <input type="checkbox" checked={p.notifications} onChange={(e) => set({ notifications: e.target.checked })} />
         <span>Avisos amables (10 min antes, buenos días y hora de desconectar)</span>
       </label>

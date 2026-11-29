@@ -36,7 +36,7 @@ export function CoachCard({
         <div className="grow">
           <p className="h3">Tu coach {dayLabel ? `para ${dayLabel}` : 'de hoy'}</p>
           <p className="muted small">
-            {dayLabel ? 'Hoy no tienes bloques de foco. Te dejo preparado lo siguiente:' : 'Combino tus cosas para que llegues con la mente a punto.'}
+            {dayLabel ? 'Hoy no tienes bloques de foco. Te dejo preparado lo siguiente:' : state.profile?.autoCoach === false ? 'Combino tus cosas para que llegues con la mente a punto.' : 'Lo combino yo solo. Si algo no te encaja, muévelo y lo respeto.'}
           </p>
         </div>
       </div>

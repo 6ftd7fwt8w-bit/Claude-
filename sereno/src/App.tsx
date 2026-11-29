@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hydrate, useStore, type Action } from './store';
+import { currentCtx, hydrate, useStore, type Action } from './store';
 import type { AppState, Profile, Session, Task } from './types';
 import {
   addRechargeBefore,
@@ -43,9 +43,10 @@ import {
   takeWidgetActions,
   tapFeedback,
 } from './native';
-import { Onboarding, recurringToTask } from './components/Onboarding';
+import { recurringToTask } from './components/Onboarding';
+import { ProfileQuiz } from './components/ProfileQuiz';
 import { applyPalette, type PaletteId } from './lib/palettes';
-import { applyCombo } from './lib/coach';
+import { applyCombo, autoCoach } from './lib/coach';
 import { ProjectSheet } from './components/ProjectSheet';
 import { MindSheet } from './components/MindCard';
 import { QuickCapture, type CaptureResult } from './components/QuickCapture';
@@ -100,6 +101,26 @@ export default function App() {
   const say = (m?: string) => m && setToast(m);
 
   useEffect(() => applyPalette(state.palette), [state.palette]);
+  // el coach combina solo tus tareas de los próximos días (una vez por combinación)
+  useEffect(() => {
+    if (!state.profile || state.profile.autoCoach === false) return;
+    const preview = autoCoach(state, currentCtx());
+    if (!preview.applied.length) return;
+    let applied = preview.applied;
+    rawAct((s, ctx) => {
+      const r = autoCoach(s, ctx);
+      applied = r.applied;
+      return r.state;
+    });
+    const first = applied[0];
+    const msg =
+      applied.length === 1 && first.focus && first.partner
+        ? `Tu coach ha combinado «${first.partner.title}» ${first.partner.when === 'antes' ? 'justo antes de' : 'después de'} «${first.focus.task.title}».`
+        : `Tu coach ha hecho ${applied.length} combinaciones esta semana para que llegues a tu foco con la mente a punto.`;
+    const t = setTimeout(() => setToast(msg), 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.sessions, state.tasks, state.profile?.autoCoach]);
   const setPalette = (palette: PaletteId) => rawAct((s) => ({ ...s, palette }));
 
   /** Cada acción comprueba además si se ha desbloqueado algún logro. */
@@ -198,13 +219,19 @@ export default function App() {
 
   if (!state.profile) {
     return (
-      <Onboarding
+      <ProfileQuiz
         palette={state.palette}
         onPalette={setPalette}
-        onDone={(p: Profile, tasks: NewTaskInput[], values, vision) => {
+        onDone={(p: Profile, tasks: NewTaskInput[], values, vision, extra) => {
           const t = todayKey();
           act((s, ctx) => {
-            let st: AppState = { ...s, profile: { ...p, createdAt: t }, lastOpen: t };
+            let st: AppState = {
+              ...s,
+              profile: { ...p, createdAt: t },
+              lastOpen: t,
+              drops: s.drops + extra.drops,
+              persona: { id: extra.persona.id, name: extra.persona.name, tagline: extra.persona.tagline, scores: extra.persona.scores },
+            };
             // primero lo recurrente (cotidianas y cuidarte), después los proyectos en los huecos que queden
             for (const task of tasks.filter((x) => x.kind === 'habito')) st = addTask(st, task, ctx).state;
             for (const task of tasks.filter((x) => x.kind !== 'habito')) st = addTask(st, task, ctx).state;

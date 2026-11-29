@@ -4,7 +4,7 @@ import { valueProgress, valuesMessage } from '../lib/values';
 import { fmtDuration, fmtShort } from '../lib/time';
 import { ValuesEditor } from './ValuesEditor';
 import { Sheet } from './ui';
-import { CatIcon } from './Icons';
+import { CatIcon, Icon } from './Icons';
 
 /** Cómo vas con lo que es importante para ti */
 export function ValuesView({
@@ -29,6 +29,19 @@ export function ValuesView({
         <p className="eyebrow">Lo que es importante para ti</p>
         <h1>Tus valores</h1>
       </header>
+
+      {state.persona && (
+        <section className="persona-mini">
+          <span className="persona-mini-icon">
+            <Icon name="spark" size={20} />
+          </span>
+          <div>
+            <p className="muted small">Tu perfil</p>
+            <p className="h3">{state.persona.name}</p>
+            <p className="small muted">{state.persona.tagline}</p>
+          </div>
+        </section>
+      )}
 
       <section className={`card values-msg tone-${msg.tone}`}>
         <p className="h3">{msg.title}</p>
