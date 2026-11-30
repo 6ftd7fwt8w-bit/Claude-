@@ -8341,3 +8341,272 @@ button.persona-mini .grow {
   -webkit-hyphens: auto;
   line-height: 9px;
 }
+
+/* ---- v20: portada visual, obligaciones en una pantalla, día con foco en la hora actual */
+.hola {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+.hola-demo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 320px;
+}
+.hd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  opacity: 0;
+  animation: slide-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) forwards;
+}
+.hd-row.r2 {
+  animation-delay: 0.45s;
+}
+.hd-row.r3 {
+  animation-delay: 0.9s;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-30px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hd-row i {
+  --c: var(--accent);
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  color: #fff;
+  background: var(--c);
+}
+.hd-row b {
+  flex: 1;
+  font-size: 1rem;
+}
+.hd-row em {
+  font-style: normal;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  white-space: nowrap;
+}
+.hd-arrow {
+  color: var(--ink-3);
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  animation: fade 0.3s forwards;
+  animation-delay: 0.3s;
+}
+.hd-arrow:nth-of-type(2) {
+  animation-delay: 0.75s;
+}
+.hola h1 {
+  font-size: 2.4rem;
+  margin-top: 6px;
+}
+.hola-claim {
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.hola-claim span {
+  color: var(--accent-text);
+}
+.quiz-card.rocas {
+  padding-top: 18px;
+  gap: 8px;
+}
+.wake-bed {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.wake-bed label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-card);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.wake-bed label .ico {
+  color: #f2a74b;
+}
+.wake-bed label:last-child .ico {
+  color: #8e7ad8;
+}
+.wake-bed input {
+  border: 0;
+  background: none;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--ink);
+  padding: 0;
+  width: 100%;
+}
+.rocas .quiz-title {
+  margin-top: 8px;
+  font-size: 1.4rem;
+}
+.duty-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.duty-line {
+  --cat: var(--accent);
+  background: color-mix(in srgb, var(--cat) 9%, var(--surface));
+  border-radius: 14px;
+  padding: 8px 10px;
+  animation: pop 0.3s both;
+}
+.dl-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dl-top strong {
+  font-size: 0.95rem;
+}
+.dl-x {
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  padding: 4px;
+}
+.dl-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+}
+.dl-days {
+  display: flex;
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 2px;
+}
+.dl-days button {
+  border: 0;
+  background: none;
+  border-radius: 999px;
+  padding: 5px 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-3);
+}
+.dl-days button.on {
+  background: var(--cat);
+  color: #fff;
+}
+.dl-times {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  color: var(--ink-3);
+}
+.dl-times input {
+  border: 0;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 4px 4px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink);
+  width: 64px;
+}
+.dl-empty {
+  font-size: 0.85rem;
+  color: var(--ink-3);
+  text-align: center;
+  padding: 10px;
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+}
+.mine-add:disabled {
+  opacity: 0.35;
+  animation: none;
+}
+.final-seg {
+  margin: 4px 0 10px;
+}
+.final-day {
+  max-height: 56vh;
+  overflow-y: auto;
+}
+.day-switch {
+  align-self: center;
+}
+.time-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+.dl-times .time-select {
+  font-size: 0.85rem;
+}
+.wake-bed .time-select {
+  font-size: 1.6rem;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.wake-bed label {
+  padding: 8px 12px;
+}
+.hd-arrow {
+  animation: arrow-in 0.3s forwards;
+}
+@keyframes arrow-in {
+  to {
+    opacity: 1;
+  }
+}
+.quiz-card.rocas {
+  padding-top: 10px;
+}
+.tl-block.rock .tl-cap {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 28%, var(--surface)) 0 6px, color-mix(in srgb, var(--c) 16%, var(--surface)) 6px 10px);
+}

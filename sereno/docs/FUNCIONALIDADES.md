@@ -363,6 +363,16 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Proyectos con su % y su estado («Va bien, pero no lo dejes dormir», «Esto ya no aguanta más aplazamientos») |
 | ✅ | Botón **Añadir tarea** y frases con gracia |
 
+## 20. Novedades v20: portada visual y obligaciones a tu manera
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Portada visual: tres tarjetas animadas (moverte → tu proyecto → tu rato libre) y «Rinde más. Llega a todo. Sin estrés.» |
+| ✅ | «Me levanto a las / Me acuesto a las» bien claro, en formato 24 h |
+| ✅ | «¿Qué obligaciones tienes?»: las escribe la persona («Trabajar de 9 a 17», «Gimnasio los findes a las 10») y se entienden días y horas; cada una con L–V / Finde / Todos y horario, todo en una pantalla |
+| ✅ | Calendario final con dos vistas: semana tipo Outlook y **hoy, hora a hora**, centrado en la hora actual |
+| ✅ | En Calendario → Día: Línea u Horas, y se centra solo en «Ahora» |
+
 ---
 
 ## Hoja de ruta técnica

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppState, Session } from '../types';
 import { catById } from '../types';
 import { bedEff, dayLoad, energyFor, sessionsOn, type Interval } from '../lib/scheduler';
@@ -8,6 +8,7 @@ import { DayAgenda, type Block } from './DayAgenda';
 import { DayStrip, StripLegend } from './DayStrip';
 import { Icon } from './Icons';
 import { ColorLegend, WeekGrid } from './WeekGrid';
+import { DayTimeline } from './DayTimeline';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -38,6 +39,13 @@ export function CalendarView({
   const [selected, setSelected] = useState(today);
   const [mode, setMode] = useState<'dia' | 'semana' | 'tiras' | 'mes'>('semana');
   const [week, setWeek] = useState(weekStart(today));
+  const [dayView, setDayView] = useState<'linea' | 'horas'>('linea');
+  // en el día de hoy, llevar la vista a la hora actual
+  useEffect(() => {
+    if (mode !== 'dia' || selected !== today) return;
+    const t = setTimeout(() => document.querySelector('.day-detail .tl-now, .day-detail .ag-now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 200);
+    return () => clearTimeout(t);
+  }, [mode, selected, today, dayView]);
 
   const first = `${month}-01`;
   const gridStart = weekStart(first);
@@ -139,7 +147,29 @@ export function CalendarView({
               ›
             </button>
           </header>
-          {detail}
+          <div className="segmented two mini-seg day-switch">
+            <button className={dayView === 'linea' ? 'on' : ''} onClick={() => setDayView('linea')}>
+              Línea
+            </button>
+            <button className={dayView === 'horas' ? 'on' : ''} onClick={() => setDayView('horas')}>
+              Horas
+            </button>
+          </div>
+          {dayView === 'horas' ? (
+            detail
+          ) : (
+            <section className="card day-detail">
+              <DayTimeline
+                state={state}
+                date={selected}
+                now={selected === today ? nowMinutes() : undefined}
+                onTap={onTap}
+                onToggle={(s) => (s.status === 'done' ? onUndo(s) : selected <= today ? onComplete(s) : onTap(s))}
+                onTapGap={selected >= today ? (g) => onTapGap(selected, g) : undefined}
+                onTapBlock={(b, m) => onTapBlock(selected, b, m)}
+              />
+            </section>
+          )}
         </>
       )}
 

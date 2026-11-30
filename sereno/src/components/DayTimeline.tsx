@@ -13,7 +13,7 @@ import { sessionLabel } from './TodayView';
 const BLOCK_COLOR: Record<Block['kind'], string> = {
   routine: '#F2A74B',
   commute: '#8F9BAE',
-  work: '#C2834F',
+  work: '#5B6676',
   pause: '#C2834F',
   meal: '#F0875A',
   relax: '#8E7AD8',
@@ -108,7 +108,7 @@ export function DayTimeline({
           return (
             <button
               key={`b${b.start}${b.kind}`}
-              className={`tl-row tl-block ${b.kind} ${small ? 'small' : ''}`}
+              className={`tl-row tl-block ${b.kind} ${small ? 'small' : ''} ${b.kind === 'work' ? 'rock' : ''}`}
               style={{ '--c': BLOCK_COLOR[b.kind] } as CSSProperties}
               onClick={() => onTapBlock?.(b, b.start)}
             >

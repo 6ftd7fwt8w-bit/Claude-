@@ -1,13 +1,13 @@
-import { useMemo, useState, type CSSProperties } from 'react';
-import { CATEGORIES, DEFAULT_PROFILE, catById, type AppState, type CategoryId, type Profile } from '../types';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { DEFAULT_PROFILE, catById, type AppState, type CategoryId, type Profile } from '../types';
 import type { NewTaskInput } from '../lib/scheduler';
 import { detectCategory, parseQuick } from '../lib/parse';
 import { buildPlan, dutyTasks, isWorkDuty, profileWithDuties, type Duty } from '../lib/onboard';
-import { addDays, fmtDuration, fmtShort, minToHm, todayKey, weekStart } from '../lib/time';
+import { addDays, fmtDuration, fmtShort, minToHm, nowMinutes, todayKey, weekStart } from '../lib/time';
 import { currentCtx } from '../store';
-import { CatIcon, Icon, type IconName } from './Icons';
-import { DayPicker, TimeInput } from './ui';
+import { CatIcon, Icon } from './Icons';
 import { ColorLegend, WeekGrid } from './WeekGrid';
+import { DayTimeline } from './DayTimeline';
 
 type Step = 'hola' | 'rocas' | 'rocas-cal' | 'retos' | 'banal' | 'final';
 const STEPS: Step[] = ['hola', 'rocas', 'rocas-cal', 'retos', 'banal', 'final'];
@@ -15,23 +15,37 @@ const STEPS: Step[] = ['hola', 'rocas', 'rocas-cal', 'retos', 'banal', 'final'];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const WEEKEND = [6, 0];
 const ALL = [1, 2, 3, 4, 5, 6, 0];
-const DUTY_PRESETS: { title: string; icon: IconName; days: number[]; start: number; end: number; category: CategoryId }[] = [
-  { title: 'Trabajar', icon: 'trabajo', days: WEEKDAYS, start: 9 * 60, end: 18 * 60, category: 'trabajo' },
-  { title: 'Llevar a los niños al cole', icon: 'familia', days: WEEKDAYS, start: 8 * 60 + 30, end: 9 * 60, category: 'familia' },
-  { title: 'Recoger a los niños', icon: 'familia', days: WEEKDAYS, start: 16 * 60 + 30, end: 17 * 60, category: 'familia' },
-  { title: 'Hacer la comida', icon: 'meal', days: ALL, start: 13 * 60 + 15, end: 14 * 60, category: 'hogar' },
-  { title: 'Comer', icon: 'meal', days: ALL, start: 14 * 60, end: 15 * 60, category: 'hogar' },
-  { title: 'Hacer la cena', icon: 'meal', days: ALL, start: 20 * 60 + 15, end: 21 * 60, category: 'hogar' },
-  { title: 'Cenar', icon: 'meal', days: ALL, start: 21 * 60, end: 21 * 60 + 45, category: 'hogar' },
-  { title: 'Clases o estudiar', icon: 'book', days: WEEKDAYS, start: 9 * 60, end: 14 * 60, category: 'trabajo' },
-  { title: 'Tareas de casa', icon: 'hogar', days: [1, 2, 3, 4, 5, 6], start: 10 * 60, end: 11 * 60, category: 'hogar' },
-];
 const RETO_EXAMPLES = ['Apuntarme a nadar', 'Crear una app', 'Montar una maqueta con mi hijo', 'Hacer ejercicio 3 días a la semana', 'Abdominales 2 días por semana'];
 const BANAL_EXAMPLES = ['Hacer puzles', 'Jugar a videojuegos', 'Ver una serie', 'Leer novelas', 'Tocar la guitarra', 'Pintar', 'Quedar con amigos'];
-const DAY_SHORT = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 const same = (a: number[], b: number[]) => a.length === b.length && b.every((x) => a.includes(x));
-const daysLabel = (d: number[]) =>
-  same(d, ALL) ? 'Todos los días' : same(d, WEEKDAYS) ? 'Entre semana' : same(d, WEEKEND) ? 'Fines de semana' : ALL.filter((x) => d.includes(x)).map((x) => DAY_SHORT[x]).join(' ');
+
+const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
+/** Hora en formato 24 h, compacta y legible en cualquier móvil */
+function TimeSelect({ value, onChange, label }: { value: number; onChange: (m: number) => void; label: string }) {
+  const opts = TIMES.includes(value) ? TIMES : [...TIMES, value].sort((a, b) => a - b);
+  return (
+    <select className="time-select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {opts.map((m) => (
+        <option key={m} value={m}>
+          {minToHm(m)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** «Trabajar de 9 a 18», «Gimnasio los findes a las 10»… → obligación con días y horas */
+function dutyFromText(raw: string): Duty {
+  const today = todayKey();
+  const q = parseQuick(raw, today);
+  const t = raw.toLowerCase();
+  const days = /fin(es)? de semana|findes|s[aá]bados? y domingos?/.test(t) ? WEEKEND : /todos los d[ií]as|cada d[ií]a|diario/.test(t) ? ALL : WEEKDAYS;
+  const title = (q.title || raw.trim()).replace(/\s*(los )?(fines de semana|findes|todos los d[ií]as|cada d[ií]a|entre semana)\s*/i, ' ').trim();
+  const work = isWorkDuty(title);
+  const start = q.start ?? (work ? 9 * 60 : 18 * 60);
+  const minutes = q.totalMinutes ?? (work ? 9 * 60 : 60);
+  return { title: title.charAt(0).toUpperCase() + title.slice(1), days, start, end: Math.min(23 * 60 + 59, start + minutes), category: work ? 'trabajo' : q.category ?? detectCategory(raw) ?? 'hogar' };
+}
 
 type Freq = 'dia' | 'semana' | 'mes' | 'fecha' | 'libre';
 interface Reto {
@@ -89,10 +103,15 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
   const [step, setStep] = useState<Step>('hola');
   const [p, setP] = useState<Profile>({ ...DEFAULT_PROFILE, works: false, commute: 0 });
   const [duties, setDuties] = useState<Duty[]>([]);
-  const [open, setOpen] = useState<number | null>(null);
   const [custom, setCustom] = useState('');
   const [retos, setRetos] = useState<Reto[]>([]);
   const [banal, setBanal] = useState<string[]>([]);
+  const [finalView, setFinalView] = useState<'semana' | 'dia'>('semana');
+  useEffect(() => {
+    if (finalView !== 'dia') return;
+    const t = setTimeout(() => document.querySelector('.final-day .tl-now')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150);
+    return () => clearTimeout(t);
+  }, [finalView]);
   const i = STEPS.indexOf(step);
   const go = (s: Step) => {
     setStep(s);
@@ -102,7 +121,6 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
 
   const addDuty = (d: Duty) => {
     setDuties((x) => [...x, d]);
-    setOpen(duties.length);
   };
   const setDuty = (k: number, patch: Partial<Duty>) => setDuties((x) => x.map((d, j) => (j === k ? { ...d, ...patch } : d)));
 
@@ -136,134 +154,120 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
 
       <div className="quiz-body" key={step}>
         {step === 'hola' && (
-          <div className="hello quiz-hello">
-            <div className="hello-art small" aria-hidden="true">
-              <div className="hello-sun">
-                <Icon name="spark" size={44} />
-              </div>
-              {(['bienestar', 'pareja', 'proyectos', 'social', 'aficiones', 'familia'] as const).map((c, k) => (
-                <span key={c} className={`hello-orbit o${k}`}>
-                  <CatIcon cat={c} size={34} />
-                </span>
-              ))}
+          <div className="hola">
+            <div className="hola-demo" aria-hidden="true">
+              <span className="hd-row r1">
+                <i style={{ '--c': '#3E8FC0' } as CSSProperties}>
+                  <Icon name="run" size={22} />
+                </i>
+                <b>Moverte 20 min</b>
+                <em>+ foco</em>
+              </span>
+              <span className="hd-arrow">↓</span>
+              <span className="hd-row r2">
+                <i style={{ '--c': '#3FAE7E' } as CSSProperties}>
+                  <Icon name="proyectos" size={22} />
+                </i>
+                <b>Tu proyecto</b>
+                <em>rindes el doble</em>
+              </span>
+              <span className="hd-arrow">↓</span>
+              <span className="hd-row r3">
+                <i style={{ '--c': '#9C6ADE' } as CSSProperties}>
+                  <Icon name="game" size={22} />
+                </i>
+                <b>Tu rato libre</b>
+                <em>sin culpa</em>
+              </span>
             </div>
-            <h1>Hola, soy Sereno</h1>
-            <p className="lead">Tu agenda con cerebro. Te ayudo a sacar tu máximo potencial: rendir más, llegar a todo y no dejarte nada en el tintero.</p>
-            <div className="trick">
-              <p className="trick-k">
-                <Icon name="run" size={18} /> El truco
-              </p>
-              <p>
-                ¿Sabías que moverte un rato antes de ponerte con algo importante te deja la cabeza más despierta? Yo monto tu día así:
-                <strong> combino tus cosas para que rindas al máximo</strong>, sin estrés y sin culpa.
-              </p>
-            </div>
-            <input className="quiz-input center-input" value={p.name} placeholder="¿Cómo te llamo?" onChange={(e) => setP({ ...p, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && go('rocas')} />
+            <h1>Sereno</h1>
+            <p className="hola-claim">
+              Rinde más.<br />
+              Llega a todo.<br />
+              <span>Sin estrés.</span>
+            </p>
+            <input className="quiz-input center-input" value={p.name} placeholder="¿Cómo te llamas?" onChange={(e) => setP({ ...p, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && go('rocas')} />
           </div>
         )}
 
         {step === 'rocas' && (
-          <div className="quiz-card">
-            <h2 className="quiz-title">{name ? `${name}, empecemos` : 'Empecemos'} por lo que no se negocia</h2>
-            <p className="muted">
-              Tus <strong>rocas</strong>: obligaciones que no se mueven ni con agua caliente. Toca las tuyas y ajusta días y horas.
-            </p>
-            <div className="day-range">
-              <Icon name="sunrise" size={20} />
-              <span>Tu día va de</span>
-              <TimeInput label="" value={p.wake} onChange={(wake) => setP({ ...p, wake })} />
-              <span>a</span>
-              <TimeInput label="" value={p.bed} onChange={(bed) => setP({ ...p, bed })} />
+          <div className="quiz-card rocas">
+            <div className="wake-bed">
+              <label>
+                <Icon name="sunrise" size={22} />
+                <span>Me levanto a las</span>
+                <TimeSelect value={p.wake} onChange={(wake) => setP({ ...p, wake })} label="Me levanto" />
+              </label>
+              <label>
+                <Icon name="moon" size={22} />
+                <span>Me acuesto a las</span>
+                <TimeSelect value={p.bed} onChange={(bed) => setP({ ...p, bed })} label="Me acuesto" />
+              </label>
             </div>
-            <div className="duty-presets">
-              {DUTY_PRESETS.filter((x) => !duties.some((d) => d.title === x.title)).map((x) => (
-                <button key={x.title} className="duty-preset" onClick={() => addDuty({ title: x.title, days: x.days, start: x.start, end: x.end, category: x.category })}>
-                  <Icon name={x.icon} size={20} />
-                  {x.title}
-                  <span className="dp-plus">+</span>
-                </button>
-              ))}
-            </div>
+            <h2 className="quiz-title">¿Qué obligaciones tienes?</h2>
+            <p className="muted small">Lo que haces sí o sí. Por ejemplo: trabajar, llevar a los niños al cole, ir al gimnasio…</p>
             <div className="mine">
               <input
                 className="quiz-input"
                 value={custom}
-                placeholder="Otra: «Visitar a mi madre»"
+                placeholder="Escribe una y pulsa +"
                 onChange={(e) => setCustom(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && custom.trim()) {
-                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60, category: detectCategory(custom) ?? 'hogar' });
+                    addDuty(dutyFromText(custom));
                     setCustom('');
                   }
                 }}
               />
-              {custom.trim() && (
-                <button
-                  className="mine-add"
-                  aria-label="Añadir"
-                  onClick={() => {
-                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60, category: detectCategory(custom) ?? 'hogar' });
-                    setCustom('');
-                  }}
-                >
-                  <Icon name="plus" size={18} />
-                </button>
-              )}
+              <button
+                className="mine-add"
+                aria-label="Añadir"
+                disabled={!custom.trim()}
+                onClick={() => {
+                  addDuty(dutyFromText(custom));
+                  setCustom('');
+                }}
+              >
+                <Icon name="plus" size={18} />
+              </button>
             </div>
-            {duties.length > 0 && (
-              <div className="duties">
-                {duties.map((d, k) => {
-                  const cat = isWorkDuty(d.title) ? 'trabajo' : d.category;
-                  return (
-                    <div key={k} className={`duty ${open === k ? 'open' : ''}`} style={{ '--cat': catById(cat).color } as CSSProperties}>
-                      <button className="duty-head" onClick={() => setOpen(open === k ? null : k)}>
-                        <CatIcon cat={cat} title={d.title} size={40} />
-                        <span className="grow">
-                          <strong>{d.title}</strong>
-                          <small>
-                            {daysLabel(d.days)} · {minToHm(d.start)}–{minToHm(d.end)}
-                          </small>
-                        </span>
-                        <span className="duty-edit">{open === k ? 'Listo' : 'Cambiar'}</span>
+            <div className="duty-list">
+              {duties.map((d, k) => {
+                const cat = isWorkDuty(d.title) ? 'trabajo' : d.category;
+                return (
+                  <div key={k} className="duty-line" style={{ '--cat': catById(cat).color } as CSSProperties}>
+                    <div className="dl-top">
+                      <CatIcon cat={cat} title={d.title} size={30} />
+                      <strong className="grow">{d.title}</strong>
+                      <button className="dl-x" aria-label={`Quitar ${d.title}`} onClick={() => setDuties((x) => x.filter((_, j) => j !== k))}>
+                        ✕
                       </button>
-                      {open === k && (
-                        <div className="duty-body">
-                          <div className="chips">
-                            {(
-                              [
-                                ['Entre semana', WEEKDAYS],
-                                ['Fines de semana', WEEKEND],
-                                ['Todos los días', ALL],
-                              ] as [string, number[]][]
-                            ).map(([l, v]) => (
-                              <button key={l} className={`chip ${same(d.days, v) ? 'on' : ''}`} onClick={() => setDuty(k, { days: v })}>
-                                {l}
-                              </button>
-                            ))}
-                          </div>
-                          <DayPicker value={d.days} onChange={(days) => setDuty(k, { days })} />
-                          <div className="row2">
-                            <TimeInput label="De" value={d.start} onChange={(start) => setDuty(k, { start })} />
-                            <TimeInput label="A" value={d.end} onChange={(end) => setDuty(k, { end })} />
-                          </div>
-                          <span className="muted small">Lo he puesto en {catById(cat).label}. ¿Es otra cosa?</span>
-                          <div className="cat-row">
-                            {CATEGORIES.map((c) => (
-                              <button key={c.id} className={d.category === c.id ? 'on' : ''} aria-label={c.label} title={c.label} onClick={() => setDuty(k, { category: c.id })}>
-                                <CatIcon cat={c.id} size={30} />
-                              </button>
-                            ))}
-                          </div>
-                          <button className="link danger-link" onClick={() => (setDuties((x) => x.filter((_, j) => j !== k)), setOpen(null))}>
-                            Quitar
-                          </button>
-                        </div>
-                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <div className="dl-bottom">
+                      <div className="dl-days">
+                        {(
+                          [
+                            ['L–V', WEEKDAYS],
+                            ['Finde', WEEKEND],
+                            ['Todos', ALL],
+                          ] as [string, number[]][]
+                        ).map(([l, v]) => (
+                          <button key={l} className={same(d.days, v) ? 'on' : ''} onClick={() => setDuty(k, { days: v })}>
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="dl-times">
+                        <TimeSelect value={d.start} onChange={(start) => setDuty(k, { start })} label="Desde" />
+                        <span>a</span>
+                        <TimeSelect value={d.end} onChange={(end) => setDuty(k, { end })} label="Hasta" />
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+              {duties.length === 0 && <p className="dl-empty">Aún no has puesto ninguna. Si no tienes, sigue sin más.</p>}
+            </div>
           </div>
         )}
 
@@ -329,11 +333,24 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
 
         {step === 'final' && finalState && (
           <div className="quiz-card">
-            <h2 className="quiz-title">¡Tachán! Esta es tu semana{name ? `, ${name}` : ''}</h2>
-            <p className="muted">Rocas en su sitio, tus retos en tus mejores huecos y hueco para tus banalidades. ¿A que mola?</p>
-            <div className="card wg-card">
-              <WeekGrid state={finalState} week={weekStart(today)} today={today} hour={26} />
+            <h2 className="quiz-title">¡Tachán! Tu semana{name ? `, ${name}` : ''}</h2>
+            <div className="segmented two final-seg">
+              <button className={finalView === 'semana' ? 'on' : ''} onClick={() => setFinalView('semana')}>
+                Semana
+              </button>
+              <button className={finalView === 'dia' ? 'on' : ''} onClick={() => setFinalView('dia')}>
+                Hoy, hora a hora
+              </button>
             </div>
+            {finalView === 'semana' ? (
+              <div className="card wg-card">
+                <WeekGrid state={finalState} week={weekStart(today)} today={today} hour={26} />
+              </div>
+            ) : (
+              <div className="card agenda-card final-day">
+                <DayTimeline state={finalState} date={today} now={nowMinutes()} onTap={() => {}} onToggle={() => {}} />
+              </div>
+            )}
             <ColorLegend compact />
           </div>
         )}
@@ -342,7 +359,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
       <div className="quiz-actions">
         {step === 'hola' && (
           <button className="btn primary wide" onClick={() => go('rocas')}>
-            Vamos a organizar tus cosas
+            Empezar
           </button>
         )}
         {step === 'rocas' && (
