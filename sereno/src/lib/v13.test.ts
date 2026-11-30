@@ -23,10 +23,10 @@ describe('test de perfil', () => {
   });
 
   it('contesta al trabajo cenando y daría más tiempo a su familia: Malabarista culpable, con el porqué y valores explicados', () => {
-    const a = answers({ tarde: 'Algo que me encanta', bateria: 'Bien', movil: 'Aguanto', abandonar: 'Casi nunca', mensaje: 'Contesto ya', prioridad: 'Mi familia' });
+    const a = answers({ tarde: 'Algo que me gusta', bateria: 'Bien', movil: 'Una hora', abandonar: 'Sí, casi', mensaje: 'Sí, miro', prioridad: 'A mi familia' });
     const plan = planFromQuiz(a, TODAY);
     expect(plan.persona.name).toBe('Malabarista culpable');
-    expect(plan.reasons[0]).toMatch(/trabajo incluso cenando/);
+    expect(plan.reasons[0]).toMatch(/pendiente del trabajo/);
     const fam = plan.valueLines.find((l) => l.area === 'familia')!;
     expect(fam).toMatchObject({ hours: 6, boosted: true });
     expect(fam.why).toMatch(/más tiempo quieres dar/);
@@ -35,14 +35,14 @@ describe('test de perfil', () => {
   });
 
   it('mira el móvil enseguida: Talento disperso, con movimiento para el coach', () => {
-    const plan = planFromQuiz(answers({ movil: 'Menos de 5', tarde: 'Miro el móvil' }), TODAY);
+    const plan = planFromQuiz(answers({ movil: 'Pocos', tarde: 'Se me va' }), TODAY);
     expect(plan.persona.id).toBe('foco');
     expect(plan.tasks.some((t) => t.title === 'Moverme / ejercicio')).toBe(true);
   });
 
   it('lo que escribe con sus palabras se convierte en proyecto, aficiones y pendientes categorizados', () => {
     const plan = planFromQuiz(
-      answers({ tarde: 'Adelanto', prioridad: 'Lo que me gusta' }, { project: 'Escribir mi libro 30h', hobbies: ['tocar la guitarra', 'Fotografía'], pending: ['Renovar el DNI'] }),
+      answers({ tarde: 'Adelantar', prioridad: 'A mis aficiones' }, { project: 'Escribir mi libro 30h', hobbies: ['tocar la guitarra', 'Fotografía'], pending: ['Renovar el DNI'] }),
       TODAY,
     );
     expect(plan.tasks.find((t) => t.isProject)).toMatchObject({ title: 'Escribir mi libro', totalMinutes: 1800 });
@@ -52,7 +52,7 @@ describe('test de perfil', () => {
   });
 
   it('sin problemas claros: Equilibrista', () => {
-    expect(personaFor(answers({ tarde: 'Algo que me encanta', abandonar: 'Casi nunca', mensaje: 'Ni lo miro', bateria: 'Bien', movil: 'Aguanto' })).id).toBe('equilibrio');
+    expect(personaFor(answers({ tarde: 'Algo que me gusta', abandonar: 'Sí, casi', mensaje: 'No, sé', bateria: 'Bien', movil: 'Una hora' })).id).toBe('equilibrio');
   });
 });
 

@@ -39,6 +39,7 @@ interface Props {
   onPalette: (id: PaletteId) => void;
   onCapture: (text?: string) => void;
   onHintSeen: () => void;
+  onQuiz: () => void;
   onApplyCombo: (c: CoachCombo) => void;
   onApplyAll: (cs: CoachCombo[]) => void;
 }
@@ -329,6 +330,19 @@ export function TodayView(props: Props) {
       </div>
 
       <TodaySummary state={state} today={today} done={done} total={sessions.length} onOpenMind={props.onOpenMind} />
+
+      {!state.persona && (
+        <button className="quiz-invite" onClick={props.onQuiz}>
+          <span className="qi-icon">
+            <Icon name="spark" size={24} />
+          </span>
+          <span className="grow">
+            <strong>Descubre tu perfil</strong>
+            <small>6 preguntas · ajusto tu plan a ti</small>
+          </span>
+          <span className="qi-go">›</span>
+        </button>
+      )}
 
       <CoachCard state={state} {...coachFor(state, today)} onApply={props.onApplyCombo} onApplyAll={props.onApplyAll} />
 

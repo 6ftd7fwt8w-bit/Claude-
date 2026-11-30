@@ -11,7 +11,9 @@ export function ValuesView({
   state,
   today,
   onSave,
+  onQuiz,
 }: {
+  onQuiz: () => void;
   state: AppState;
   today: string;
   onSave: (values: ValueGoal[], vision?: string) => void;
@@ -29,16 +31,28 @@ export function ValuesView({
         <h1>Tus valores</h1>
       </header>
 
-      {state.persona && (
-        <section className="persona-mini">
+      {state.persona ? (
+        <button className="persona-mini" onClick={onQuiz}>
           <span className="persona-mini-icon">
             <Icon name="spark" size={20} />
           </span>
-          <div>
-            <p className="muted small">Tu perfil</p>
-            <p className="h3">{state.persona.name}</p>
-          </div>
-        </section>
+          <span className="grow">
+            <span className="muted small">Tu perfil</span>
+            <span className="h3">{state.persona.name}</span>
+          </span>
+          <span className="muted small">Repetir</span>
+        </button>
+      ) : (
+        <button className="quiz-invite" onClick={onQuiz}>
+          <span className="qi-icon">
+            <Icon name="spark" size={24} />
+          </span>
+          <span className="grow">
+            <strong>Descubre tu perfil</strong>
+            <small>Ajusto tus valores a lo que de verdad necesitas</small>
+          </span>
+          <span className="qi-go">›</span>
+        </button>
       )}
 
       <section className={`values-msg-mini tone-${msg.tone}`}>

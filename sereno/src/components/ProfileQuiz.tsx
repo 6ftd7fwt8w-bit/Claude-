@@ -1,14 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { DEFAULT_PROFILE, catById, type Chronotype, type Profile, type ValueGoal } from '../types';
-import type { NewTaskInput } from '../lib/scheduler';
-import { PALETTES, type PaletteId } from '../lib/palettes';
+import { catById } from '../types';
 import { detectCategory } from '../lib/parse';
 import { DIM_LABEL, DROPS_PER_ANSWER, QUESTIONS, planFromQuiz, type Dim, type Insight, type Persona, type QuizAnswers } from '../lib/quiz';
 import { areaInfo } from '../lib/values';
-import { minToHm, todayKey } from '../lib/time';
 import { Bonsai } from './Bonsai';
 import { CatIcon, Icon, type IconName } from './Icons';
-import { TimeInput } from './ui';
 
 type Step = 'hola' | 'pregunta' | 'tuyo' | 'analisis' | 'resultado' | 'bonsai';
 
@@ -20,13 +16,13 @@ export interface QuizResult {
 const ANALYSIS = ['Leyendo tus respuestas…', 'Detectando dónde se te escapa la energía…', 'Calculando tus valores…', 'Preparando tu semana a medida…'];
 
 export function ProfileQuiz({
+  name,
   onDone,
-  palette,
-  onPalette,
+  onClose,
 }: {
-  onDone: (p: Profile, tasks: NewTaskInput[], values: ValueGoal[], vision: string | undefined, extra: QuizResult) => void;
-  palette?: PaletteId;
-  onPalette: (id: PaletteId) => void;
+  name: string;
+  onDone: (plan: ReturnType<typeof planFromQuiz>, drops: number) => void;
+  onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>('hola');
   const [q, setQ] = useState(0);
@@ -34,18 +30,10 @@ export function ProfileQuiz({
   const [drops, setDrops] = useState(0);
   const [bump, setBump] = useState(0);
   const [a, setA] = useState<QuizAnswers>({
-    name: '',
+    name,
     picks: {},
     hobbies: [],
     pending: [],
-    routine: {
-      wake: DEFAULT_PROFILE.wake,
-      bed: DEFAULT_PROFILE.bed,
-      works: true,
-      workStart: DEFAULT_PROFILE.workStart,
-      workEnd: DEFAULT_PROFILE.workEnd,
-      chronotype: 'neutro',
-    },
   });
   const set = (patch: Partial<QuizAnswers>) => setA((x) => ({ ...x, ...patch }));
   const top = () => window.scrollTo({ top: 0 });
@@ -76,13 +64,15 @@ export function ProfileQuiz({
   };
 
   const plan = step === 'resultado' || step === 'bonsai' ? planFromQuiz(a) : null;
-  const finish = () => {
-    const pl = planFromQuiz(a);
-    onDone({ ...DEFAULT_PROFILE, ...pl.profile, createdAt: todayKey() } as Profile, pl.tasks, pl.values, undefined, { persona: pl.persona, drops });
-  };
+  const finish = () => onDone(planFromQuiz(a), drops);
 
   return (
-    <div className="quiz">
+    <div className="quiz quiz-overlay" role="dialog" aria-label="Test de perfil">
+      {(step === 'hola' || step === 'resultado' || step === 'bonsai') && (
+        <button className="quiz-close" aria-label="Cerrar" onClick={step === 'bonsai' ? finish : onClose}>
+          ✕
+        </button>
+      )}
       {(step === 'pregunta' || step === 'tuyo') && (
         <div className="quiz-top">
           <button className="quiz-back" aria-label="Atrás" onClick={back}>
@@ -103,7 +93,7 @@ export function ProfileQuiz({
       )}
 
       <div className="quiz-body" key={`${step}-${q}`}>
-        {step === 'hola' && <Hello name={a.name} onName={(name) => set({ name })} palette={palette} onPalette={onPalette} />}
+        {step === 'hola' && <Intro name={name} />}
 
         {step === 'pregunta' && (
           <div className="quiz-card">
@@ -137,7 +127,7 @@ export function ProfileQuiz({
         <div className="quiz-actions">
           {step === 'hola' && (
             <button className="btn primary wide" onClick={() => (setStep('pregunta'), top())}>
-              Empezar · 2 minutos
+              Empezar el test
             </button>
           )}
           {step === 'tuyo' && (
@@ -159,7 +149,7 @@ export function ProfileQuiz({
           )}
           {step === 'bonsai' && (
             <button className="btn primary wide" onClick={finish}>
-              Empezar mi plan
+              Ver mi plan
             </button>
           )}
         </div>
@@ -194,54 +184,46 @@ export function ProfileQuiz({
   );
 }
 
-/** Portada: qué es Sereno, tu nombre y tu estilo */
-function Hello({ name, onName, palette, onPalette }: { name: string; onName: (n: string) => void; palette?: PaletteId; onPalette: (id: PaletteId) => void }) {
-  const current = palette ?? 'calma';
+/** Para qué es el test y qué te llevas */
+function Intro({ name }: { name: string }) {
   return (
-    <div className="hello quiz-hello">
-      <div className="hello-art small" aria-hidden="true">
-        <div className="hello-sun">
-          <Icon name="leaf" size={44} />
-        </div>
-        {(['bienestar', 'pareja', 'proyectos', 'social', 'aficiones', 'familia'] as const).map((c, k) => (
-          <span key={c} className={`hello-orbit o${k}`}>
-            <CatIcon cat={c} size={34} />
+    <div className="quiz-intro">
+      <span className="quiz-icon">
+        <Icon name="spark" size={34} />
+      </span>
+      <p className="quiz-kicker">Test de perfil · 2 minutos</p>
+      <h2 className="quiz-title">{name ? `${name}, ¿dónde` : '¿Dónde'} se te escapa el tiempo?</h2>
+      <p className="muted">Son 6 preguntas sencillas sobre tu día a día. Con tus respuestas:</p>
+      <ul className="intro-list">
+        <li>
+          <span className="intro-ico">
+            <Icon name="person" size={22} />
           </span>
-        ))}
-      </div>
-      <h1>Sereno</h1>
-      <p className="lead">Te ayudo a conseguir lo que quieres sin sacrificar lo que más te importa.</p>
-      <div className="hello-points">
-        {(
-          [
-            ['spark', 'Saca tu mejor potencial'],
-            ['balance', 'Sin estrés ni culpa'],
-            ['calendar', 'Un plan a tu medida'],
-          ] as [IconName, string][]
-        ).map(([icon, t]) => (
-          <span key={t}>
-            <Icon name={icon} size={20} />
-            {t}
+          <span>
+            <strong>Descubres tu perfil</strong> y qué te frena: el móvil, el cansancio, la culpa, no terminar…
           </span>
-        ))}
-      </div>
-      <input className="quiz-input center-input" value={name} placeholder="¿Cómo te llamas?" onChange={(e) => onName(e.target.value)} />
-      <div className="swatches" role="radiogroup" aria-label="Elige tu color">
-        {PALETTES.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            role="radio"
-            aria-checked={current === p.id}
-            className={`swatch ${current === p.id ? 'on' : ''}`}
-            onClick={() => onPalette(p.id)}
-          >
-            <span className="swatch-ball" style={{ background: `linear-gradient(145deg, ${p.swatch[1]}, ${p.id === 'lima' ? p.swatch[3] : p.swatch[2]})` }}>
-              {current === p.id && <Icon name="check" size={18} />}
-            </span>
-            <span className="swatch-name">{p.name.split(' ')[0]}</span>
-          </button>
-        ))}
+        </li>
+        <li>
+          <span className="intro-ico">
+            <Icon name="balance" size={22} />
+          </span>
+          <span>
+            <strong>Ajusto tus valores</strong>: cuántas horas a la semana para tu familia, para ti, tus aficiones y tus proyectos.
+          </span>
+        </li>
+        <li>
+          <span className="intro-ico">
+            <Icon name="calendar" size={22} />
+          </span>
+          <span>
+            <strong>Adapto tu plan</strong>: lo coloco todo en tu semana para que avances sin sacrificar nada.
+          </span>
+        </li>
+      </ul>
+      <div className="intro-pills">
+        <span>
+          <Icon name="drop" size={14} /> Ganas gotas para tu bonsái
+        </span>
       </div>
     </div>
   );
@@ -249,9 +231,6 @@ function Hello({ name, onName, palette, onPalette }: { name: string; onName: (n:
 
 /** Lo tuyo con tus palabras: un proyecto, aficiones y pendientes (todo opcional) */
 function YourThings({ a, set }: { a: QuizAnswers; set: (p: Partial<QuizAnswers>) => void }) {
-  const [editDay, setEditDay] = useState(false);
-  const r = a.routine;
-  const setRoutine = (patch: Partial<QuizAnswers['routine']>) => set({ routine: { ...r, ...patch } });
   return (
     <div className="quiz-card">
       <p className="quiz-kicker">Último paso · todo opcional</p>
@@ -267,48 +246,6 @@ function YourThings({ a, set }: { a: QuizAnswers; set: (p: Partial<QuizAnswers>)
       <TagInput icon="aficiones" color={catById('aficiones').color} placeholder="Algo que te encanta hacer…" items={a.hobbies} onChange={(hobbies) => set({ hobbies })} fallback="aficiones" />
       <TagInput icon="check" color={catById('gestiones').color} placeholder="Algo pendiente: renovar el DNI…" items={a.pending} onChange={(pending) => set({ pending })} fallback="gestiones" />
 
-      <button className="day-summary" onClick={() => setEditDay((x) => !x)}>
-        <Icon name="clock" size={18} />
-        <span className="grow">
-          Tu día: {minToHm(r.wake)} – {minToHm(r.bed)}
-          {r.works ? ` · trabajo ${minToHm(r.workStart)}–${minToHm(r.workEnd)}` : ' · sin horario fijo'}
-        </span>
-        <strong>{editDay ? 'Listo' : 'Cambiar'}</strong>
-      </button>
-      {editDay && (
-        <div className="day-edit">
-          <div className="row2">
-            <TimeInput label="Me levanto" value={r.wake} onChange={(wake) => setRoutine({ wake })} />
-            <TimeInput label="Me acuesto" value={r.bed} onChange={(bed) => setRoutine({ bed })} />
-          </div>
-          <div className="chips">
-            <button className={`chip ${r.works ? 'on' : ''}`} onClick={() => setRoutine({ works: true })}>
-              Trabajo con horario
-            </button>
-            <button className={`chip ${!r.works ? 'on' : ''}`} onClick={() => setRoutine({ works: false })}>
-              Sin horario fijo
-            </button>
-          </div>
-          {r.works && (
-            <div className="row2">
-              <TimeInput label="Empiezo" value={r.workStart} onChange={(workStart) => setRoutine({ workStart })} />
-              <TimeInput label="Termino" value={r.workEnd} onChange={(workEnd) => setRoutine({ workEnd })} />
-            </div>
-          )}
-          <div className="chips">
-            {(
-              [
-                ['manana', 'Rindo más por la mañana'],
-                ['noche', 'Por la tarde-noche'],
-              ] as [Chronotype, string][]
-            ).map(([v, l]) => (
-              <button key={v} className={`chip ${r.chronotype === v ? 'on' : ''}`} onClick={() => setRoutine({ chronotype: r.chronotype === v ? 'neutro' : v })}>
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

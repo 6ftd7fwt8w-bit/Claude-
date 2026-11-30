@@ -318,6 +318,16 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Resultado dentro del test: tu perfil, **por qué** (frases sacadas de tus respuestas), **cómo te voy a ayudar en 4 puntos**, **tus valores explicados** («Familia 6 h/sem, porque es a lo que más tiempo quieres dar») y lo que ya está en tu plan |
 | ✅ | **Tu bonsái**: crece en directo mientras lo riegan tus gotas; es el reflejo de tu calidad de vida (hoja por cada cosa completada, equilibrado si cuidas todas tus áreas, flores con tus objetivos). También explicado en su pestaña |
 
+## 16. Novedades v16: inicio sencillo y test dentro de la app
+
+| | Funcionalidad |
+|---|---|
+| ✅ | **Inicio mínimo**: qué es Sereno, tu nombre y tu día en tres datos. Sin colores ni test |
+| ✅ | El color se cambia solo arriba en Hoy |
+| ✅ | El **test de perfil** está dentro: tarjeta «Descubre tu perfil» en Hoy (hasta que lo hagas) y en Valores (para repetirlo) |
+| ✅ | Antes de empezar explica qué te llevas: tu perfil y qué te frena, tus valores en horas y tu plan adaptado |
+| ✅ | Preguntas reescritas, directas y con el tema que miden (tiempo libre, desconectar, constancia, energía, concentración, prioridades) |
+
 ---
 
 ## Hoja de ruta técnica

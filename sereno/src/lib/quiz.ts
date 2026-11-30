@@ -44,11 +44,11 @@ export const QUESTIONS: Question[] = [
   {
     id: 'tarde',
     icon: 'sunrise',
-    kicker: 'Imagina',
-    text: 'Te cancelan un plan y tienes la tarde libre. ¿Qué es lo más probable?',
+    kicker: 'Tu tiempo libre',
+    text: 'Cuando tienes una tarde libre, ¿qué sueles hacer?',
     options: [
       {
-        label: 'Adelanto trabajo o pendientes',
+        label: 'Adelantar trabajo o recados',
         dims: { ocio: 0.8, yo: 0.6 },
         reason: 'Usas tu tiempo libre para adelantar pendientes',
         insight: {
@@ -58,7 +58,7 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Algo que me encanta',
+        label: 'Algo que me gusta (un hobby, quedar…)',
         dims: {},
         insight: {
           title: '¡Sabes disfrutar!',
@@ -68,13 +68,13 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Miro el móvil y se me pasa',
+        label: 'Se me va en el móvil o la tele',
         dims: { foco: 1, energia: 0.3 },
         reason: 'Tus ratos libres se van en el móvil',
         insight: { title: 'El móvil te roba las tardes', text: 'Es lo más común. Te propondré planes concretos para tus huecos, así no se los lleva la pantalla.' },
       },
       {
-        label: 'Me tumbo: estoy agotado/a',
+        label: 'Descansar, llego sin fuerzas',
         dims: { energia: 1 },
         reason: 'Llegas agotado/a a tus ratos libres',
         insight: { title: 'Llegas sin batería', text: 'Ajustaré lo que te propongo a tu energía de cada día y protegeré tu descanso.' },
@@ -84,13 +84,13 @@ export const QUESTIONS: Question[] = [
   {
     id: 'mensaje',
     icon: 'phone',
-    kicker: 'Situación',
-    text: 'Estás cenando con los tuyos y te llega un mensaje del trabajo.',
+    kicker: 'Desconectar',
+    text: 'Cuando estás con tu familia o amigos, ¿sigues pendiente del trabajo?',
     options: [
       {
-        label: 'Contesto ya, si no me quedo intranquilo/a',
+        label: 'Sí, miro el móvil y contesto',
         dims: { culpa: 1, foco: 0.3 },
-        reason: 'Contestas al trabajo incluso cenando con los tuyos',
+        reason: 'Sigues pendiente del trabajo cuando estás con los tuyos',
         insight: {
           title: 'Te cuesta desconectar del trabajo',
           text: 'Marcaremos límites claros: quien separa «ahora trabajo, ahora familia» siente menos culpa y menos conflicto.',
@@ -98,13 +98,13 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Lo miro, pero respondo luego',
+        label: 'A veces',
         dims: { culpa: 0.5 },
-        reason: 'El trabajo se cuela en tus ratos con los tuyos',
+        reason: 'A veces el trabajo se cuela en tus ratos con los tuyos',
         insight: { title: 'Desconectas a medias', text: 'Vas por buen camino. Te ayudaré a que esos momentos sean solo para los tuyos.' },
       },
       {
-        label: 'Ni lo miro: ahora toca estar aquí',
+        label: 'No, sé desconectar',
         dims: {},
         insight: { title: '¡Sabes poner límites!', text: 'Eso vale oro. Lo usaremos también para proteger tu tiempo de foco.', good: true },
       },
@@ -113,11 +113,11 @@ export const QUESTIONS: Question[] = [
   {
     id: 'abandonar',
     icon: 'proyectos',
-    kicker: '¿Alguna vez…?',
-    text: '¿Has dejado a medias algún proyecto que te ilusionaba?',
+    kicker: 'Constancia',
+    text: '¿Terminas los proyectos personales que empiezas?',
     options: [
       {
-        label: 'Varias veces',
+        label: 'Casi nunca, los dejo a medias',
         dims: { constancia: 1 },
         reason: 'Dejas a medias proyectos que te ilusionan',
         insight: {
@@ -127,13 +127,13 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Alguna vez, cuando se complicó',
+        label: 'Unos sí y otros no',
         dims: { constancia: 0.5 },
-        reason: 'Algún proyecto se te atasca cuando se complica',
-        insight: { title: 'Te frenas cuando se complica', text: 'Si algo se atasca, lo recoloco sin que pierdas el hilo ni el ánimo.' },
+        reason: 'Algunos proyectos se te quedan a medias',
+        insight: { title: 'Unos los acabas y otros no', text: 'Si algo se atasca, lo recoloco sin que pierdas el hilo ni el ánimo.' },
       },
       {
-        label: 'Casi nunca',
+        label: 'Sí, casi siempre',
         dims: {},
         insight: { title: '¡Eres constante!', text: 'Con esa constancia podemos ir a por objetivos más grandes.', good: true },
       },
@@ -142,11 +142,11 @@ export const QUESTIONS: Question[] = [
   {
     id: 'bateria',
     icon: 'moon',
-    kicker: 'Sé sincero/a',
-    text: 'A las nueve de la noche, tu energía está…',
+    kicker: 'Energía',
+    text: '¿Cómo llegas de energía al final del día?',
     options: [
       {
-        label: 'En rojo: solo quiero sofá',
+        label: 'Agotado/a',
         dims: { energia: 1 },
         reason: 'Llegas a la noche sin energía',
         insight: {
@@ -156,13 +156,13 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'A medias',
+        label: 'Regular',
         dims: { energia: 0.5 },
         reason: 'Tu energía flojea al final del día',
         insight: { title: 'Energía justa', text: 'Pondré lo importante en tus mejores horas, con pausas cortas para recargar.' },
       },
       {
-        label: 'Bien, aún me quedan ganas',
+        label: 'Bien, con ganas de hacer cosas',
         dims: {},
         insight: { title: '¡Buena energía!', text: 'Aprovecharemos tus tardes para lo que te ilusiona.', good: true },
       },
@@ -171,13 +171,13 @@ export const QUESTIONS: Question[] = [
   {
     id: 'movil',
     icon: 'clock',
-    kicker: 'Haz memoria',
-    text: 'Te pones con algo importante. ¿Cuánto tardas en mirar el móvil?',
+    kicker: 'Concentración',
+    text: 'Cuando te pones con algo importante, ¿cuánto aguantas sin distraerte?',
     options: [
       {
-        label: 'Menos de 5 minutos',
+        label: 'Pocos minutos',
         dims: { foco: 1 },
-        reason: 'Miras el móvil a los pocos minutos de concentrarte',
+        reason: 'Te distraes a los pocos minutos de concentrarte',
         insight: {
           title: 'Tu atención se escapa enseguida',
           text: 'Tras cada interrupción se tarda unos 23 minutos en volver del todo. Tu coach te preparará antes de cada bloque de foco.',
@@ -185,13 +185,13 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Unos 20 minutos',
+        label: 'Unos 20 o 30 minutos',
         dims: { foco: 0.5 },
-        reason: 'Tu concentración aguanta unos 20 minutos',
+        reason: 'Tu concentración aguanta unos 20 o 30 minutos',
         insight: { title: 'Te concentras, con fugas', text: 'Bloques algo más cortos y una pausa a tiempo te harán rendir más.' },
       },
       {
-        label: 'Aguanto una hora o más',
+        label: 'Una hora o más',
         dims: {},
         insight: { title: '¡Gran concentración!', text: 'La pondremos al servicio de lo que más te importa.', good: true },
       },
@@ -200,14 +200,14 @@ export const QUESTIONS: Question[] = [
   {
     id: 'prioridad',
     icon: 'star',
-    kicker: 'Si pudieras…',
-    text: 'Si tuvieras 5 horas más cada semana, ¿para qué serían?',
+    kicker: 'Tus prioridades',
+    text: '¿A qué te gustaría dedicar más tiempo?',
     options: [
       {
-        label: 'Mi familia o mi pareja',
+        label: 'A mi familia o mi pareja',
         priority: 'familia',
         dims: { culpa: 0.6 },
-        reason: 'Si tuvieras más tiempo, sería para los tuyos',
+        reason: 'Quieres más tiempo para los tuyos',
         insight: {
           title: 'Lo primero, tu gente',
           text: 'Reservaré tiempo de calidad con los tuyos. La calidad pesa más que la cantidad.',
@@ -215,17 +215,17 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Lo que me gusta hacer',
+        label: 'A mis aficiones',
         priority: 'aficiones',
         dims: { ocio: 0.6 },
         reason: 'Echas de menos tiempo para lo que te gusta',
         insight: { title: 'Quieres volver a disfrutar', text: 'Tus aficiones tendrán hueco fijo cada semana, como cualquier cita.' },
       },
       {
-        label: 'Un proyecto que llevo tiempo posponiendo',
+        label: 'A un proyecto personal',
         priority: 'proyecto',
         dims: { constancia: 0.4 },
-        reason: 'Tienes un proyecto que llevas tiempo posponiendo',
+        reason: 'Quieres avanzar en un proyecto personal',
         insight: {
           title: 'Tienes algo importante pendiente',
           text: 'Decidir cuándo y dónde lo harás lo cambia todo: el 62 % lo termina, frente al 22 %.',
@@ -233,7 +233,7 @@ export const QUESTIONS: Question[] = [
         },
       },
       {
-        label: 'Para mí: descansar, moverme',
+        label: 'A mí: descansar, hacer deporte',
         priority: 'yo',
         dims: { yo: 0.6 },
         reason: 'Necesitas más tiempo para ti',
@@ -251,7 +251,7 @@ export interface QuizAnswers {
   project?: string;
   hobbies: string[];
   pending: string[];
-  routine: Pick<Profile, 'wake' | 'bed' | 'works' | 'workStart' | 'workEnd' | 'chronotype'>;
+  routine?: Pick<Profile, 'wake' | 'bed' | 'works' | 'workStart' | 'workEnd' | 'chronotype'>;
 }
 
 export const priorityOf = (a: QuizAnswers): Priority | undefined => {

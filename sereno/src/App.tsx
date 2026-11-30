@@ -45,6 +45,9 @@ import {
 } from './native';
 import { recurringToTask } from './components/Onboarding';
 import { ProfileQuiz } from './components/ProfileQuiz';
+import { Welcome } from './components/Welcome';
+import type { QuizPlan } from './lib/quiz';
+import { VISIONS, goalsFromVision } from './lib/values';
 import { Tour } from './components/Tour';
 import { applyPalette, type PaletteId } from './lib/palettes';
 import { applyCombo, autoCoach } from './lib/coach';
@@ -93,6 +96,7 @@ export default function App() {
   const [blockAt, setBlockAt] = useState<{ date: string; block: Block; minute: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ text?: string; date?: string }>({});
+  const [quiz, setQuiz] = useState(false);
   const [celebration, setCelebration] = useState<{ text: string; sub?: string } | null>(null);
   const [question, setQuestion] = useState<{ text: string; yes: string; onYes: () => void } | null>(null);
   const ask = (text: string, yes: string, onYes: () => void) => setQuestion({ text, yes, onYes });
@@ -220,31 +224,34 @@ export default function App() {
 
   if (!state.profile) {
     return (
-      <ProfileQuiz
-        palette={state.palette}
-        onPalette={setPalette}
-        onDone={(p: Profile, tasks: NewTaskInput[], values, vision, extra) => {
+      <Welcome
+        onDone={(p: Profile) => {
           const t = todayKey();
-          act((s, ctx) => {
-            let st: AppState = {
-              ...s,
-              profile: { ...p, createdAt: t },
-              lastOpen: t,
-              drops: s.drops + extra.drops,
-              persona: { id: extra.persona.id, name: extra.persona.name, tagline: extra.persona.tagline, scores: extra.persona.scores },
-            };
-            // primero lo recurrente (cotidianas y cuidarte), después los proyectos en los huecos que queden
-            for (const task of tasks.filter((x) => x.kind === 'habito')) st = addTask(st, task, ctx).state;
-            for (const task of tasks.filter((x) => x.kind !== 'habito')) st = addTask(st, task, ctx).state;
-            // y por último, tiempo reservado para llegar a tus valores
-            st = applyValues({ ...st, vision }, values, ctx).state;
-            return st;
-          });
+          act((s, ctx) => applyValues({ ...s, profile: { ...p, createdAt: t }, lastOpen: t, vision: 'equilibrio' }, goalsFromVision(VISIONS[3]), ctx).state);
           setModal('energy');
         }}
       />
     );
   }
+
+  const finishQuiz = (plan: QuizPlan, drops: number) => {
+    setQuiz(false);
+    act((s, ctx) => {
+      const { wake: _w, bed: _b, works: _wk, workStart: _ws, workEnd: _we, chronotype: _c, name: _n, ...tweaks } = plan.profile;
+      let st: AppState = {
+        ...s,
+        profile: { ...s.profile!, ...tweaks },
+        drops: s.drops + drops,
+        persona: { id: plan.persona.id, name: plan.persona.name, tagline: plan.persona.tagline, scores: plan.persona.scores },
+      };
+      const exists = (title: string) => st.tasks.some((t) => !t.archived && t.title.toLowerCase() === title.toLowerCase());
+      const fresh = plan.tasks.filter((x) => !exists(x.title));
+      for (const task of fresh.filter((x) => x.kind === 'habito')) st = addTask(st, task, ctx).state;
+      for (const task of fresh.filter((x) => x.kind !== 'habito')) st = addTask(st, task, ctx).state;
+      st = applyValues(st, plan.values, ctx).state;
+      return { state: pruneValueBlocks(st), message: `Tu plan ya está adaptado a tu perfil: ${plan.persona.name}. +${drops} gotas para tu bonsái.` };
+    });
+  };
 
   const complete = (s: Session) => {
     tapFeedback();
@@ -345,6 +352,7 @@ export default function App() {
               setModal('capture');
             }}
             onHintSeen={() => rawAct((s) => ({ ...s, seenAddHint: true }))}
+            onQuiz={() => setQuiz(true)}
             onApplyCombo={(c) => say(act((st, ctx) => applyCombo(st, c, ctx)))}
             onApplyAll={(cs) =>
               say(
@@ -403,6 +411,7 @@ export default function App() {
           <ValuesView
             state={state}
             today={today}
+            onQuiz={() => setQuiz(true)}
             onSave={(values, vision) => {
               let created: string[] = [];
               act((st, ctx) => {
@@ -653,7 +662,8 @@ export default function App() {
         />
       )}
       {modal === 'breathe' && <Breathe onClose={() => setModal(null)} />}
-      {!state.seenTour && modal === null && tab === 'hoy' && !celebration && <Tour onClose={() => rawAct((s) => ({ ...s, seenTour: true }))} />}
+      {quiz && <ProfileQuiz name={state.profile.name} onDone={finishQuiz} onClose={() => setQuiz(false)} />}
+      {!state.seenTour && !quiz && modal === null && tab === 'hoy' && !celebration && <Tour onClose={() => rawAct((s) => ({ ...s, seenTour: true }))} />}
       {modal === 'mind' && (
         <MindSheet state={state} today={today} onClose={() => setModal(null)} onRecharge={(id) => say(act((st, ctx) => addRechargeBefore(st, id, ctx)))} />
       )}

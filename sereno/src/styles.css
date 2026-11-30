@@ -7214,3 +7214,103 @@ body::before {
   font-style: normal;
   flex: 1;
 }
+
+/* ---- v16: test dentro de la app */
+.quiz-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  max-width: none;
+  overflow-y: auto;
+  background: var(--bg);
+  animation: slide-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.quiz-overlay > * {
+  width: 100%;
+  max-width: 520px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.quiz-overlay .quiz-fact > * {
+  max-width: 520px;
+}
+.quiz-close {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 16px;
+  left: auto;
+  width: 40px !important;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  z-index: 2;
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.quiz-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  text-align: left;
+  border-radius: 22px;
+  padding: 14px;
+  color: var(--hero-ink);
+  background: linear-gradient(135deg, var(--hero-1), var(--hero-3));
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--hero-2) 30%, transparent);
+  animation: rise 0.45s both;
+}
+.quiz-invite strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.quiz-invite small {
+  display: block;
+  opacity: 0.85;
+  font-size: 0.82rem;
+}
+.qi-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.18);
+  animation: wiggle 4s ease-in-out infinite;
+}
+.qi-go {
+  font-size: 1.6rem;
+  opacity: 0.8;
+}
+button.persona-mini {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  align-items: center;
+}
+button.persona-mini .grow {
+  display: flex;
+  flex-direction: column;
+}
+.hello-points.column {
+  flex-direction: column;
+  align-items: stretch;
+}
+.hello-points.column span {
+  justify-content: flex-start;
+  text-align: left;
+  border-radius: 16px;
+  padding: 10px 14px;
+}
+.quiz-intro .quiz-icon {
+  margin-bottom: 2px;
+}
+.quiz-overlay .quiz-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, transparent, var(--bg) 30%);
+}
