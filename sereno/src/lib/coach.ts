@@ -256,9 +256,9 @@ export function autoCoach(state: AppState, ctx: Ctx, days = 7): { state: AppStat
   for (let i = 0; i < days; i++) {
     const date = addDays(ctx.today, i);
     for (let guard = 0; guard < 4; guard++) {
-      // solo mueve lo que ya tienes o añade cosas cortas (≤ 15 min); lo demás queda como sugerencia
+      // solo reordena lo que ya tienes (nunca añade cosas que no has pedido)
       const next = coachCombos(s, date, ctx).find(
-        (c) => c.partner && !c.done && AUTO_RULES.includes(c.rule) && !seen.has(c.id) && (!!c.partner.session || c.partner.minutes <= 15),
+        (c) => c.partner && !c.done && AUTO_RULES.includes(c.rule) && !seen.has(c.id) && !!c.partner.session,
       );
       if (!next) break;
       s = applyCombo(s, next, ctx).state;

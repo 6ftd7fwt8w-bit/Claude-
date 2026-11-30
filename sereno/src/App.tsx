@@ -49,7 +49,6 @@ import { SimpleAdd } from './components/SimpleAdd';
 import { YouView, type YouSub } from './components/YouView';
 import { Welcome } from './components/Welcome';
 import type { QuizPlan } from './lib/quiz';
-import { VISIONS, goalsFromVision } from './lib/values';
 import { Tour } from './components/Tour';
 import { applyPalette, type PaletteId } from './lib/palettes';
 import { applyCombo, autoCoach } from './lib/coach';
@@ -225,9 +224,15 @@ export default function App() {
   if (!state.profile) {
     return (
       <Welcome
-        onDone={(p: Profile) => {
+        onDone={(p: Profile, tasks: NewTaskInput[]) => {
           const t = todayKey();
-          act((s, ctx) => applyValues({ ...s, profile: { ...p, createdAt: t }, lastOpen: t, vision: 'equilibrio' }, goalsFromVision(VISIONS[3]), ctx).state);
+          act((s, ctx) => {
+            let st: AppState = { ...s, profile: { ...p, createdAt: t }, lastOpen: t };
+            // primero lo fijo (obligaciones y hábitos), después los proyectos en los huecos que queden
+            for (const task of tasks.filter((x) => x.kind !== 'flexible')) st = addTask(st, task, ctx).state;
+            for (const task of tasks.filter((x) => x.kind === 'flexible')) st = addTask(st, task, ctx).state;
+            return st;
+          });
           window.scrollTo({ top: 0 });
         }}
       />

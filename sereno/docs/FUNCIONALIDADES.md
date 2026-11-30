@@ -338,6 +338,15 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Al abrir no te pregunta nada; recorrido de solo 3 pasos |
 | ✅ | Análisis de apps de referencia en [`SENCILLEZ.md`](SENCILLEZ.md) |
 
+## 18. Novedades v18: empiezas con TU semana
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Primera vez en 4 pasos: tu día (me levanto / me acuesto) → **tus obligaciones** → **tu primera actividad** → **un proyecto** → resumen |
+| ✅ | Obligaciones de un toque (Trabajo, Clases, Llevar a los niños, Tareas de casa, Cocinar, Cuidar de alguien) o escritas, con días y horas editables. Si no trabajas, no hay trabajo inventado |
+| ✅ | La primera actividad la añade la persona tras explicarle cómo: escribe, ve cómo lo entiendo (veces por semana, duración) y pulsa Añadir |
+| ✅ | Nada inventado al entrar: ni bloques genéricos de valores ni cosas añadidas por el coach (solo reordena lo tuyo) |
+
 ---
 
 ## Hoja de ruta técnica
