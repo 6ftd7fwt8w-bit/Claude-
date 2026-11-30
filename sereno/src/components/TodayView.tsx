@@ -9,6 +9,7 @@ import { CatIcon, CatMark, EnergyIcon, Icon } from './Icons';
 import { type Block } from './DayAgenda';
 import { PALETTES, type PaletteId } from '../lib/palettes';
 import { DayTimeline } from './DayTimeline';
+import { phraseOfDay } from '../lib/phrases';
 import { comboLinks, type CoachCombo } from '../lib/coach';
 import { currentCtx } from '../store';
 
@@ -197,7 +198,7 @@ function NowCard({ state, today, onComplete, onPostpone, onTap }: { state: AppSt
       </div>
       {cur && t ? (
         <div className="now-task">
-          <p className="now-kicker">{isNow ? 'Ahora toca' : `A las ${minToHm(cur.start)}`}</p>
+          <p className="now-kicker">{isNow ? 'Ahora toca' : `Lo siguiente, a las ${minToHm(cur.start)}`}</p>
           <button className="now-main" onClick={() => onTap(cur)}>
             <CatIcon cat={t.category} title={t.title} color="#fff" size={52} />
             <span className="grow">
@@ -218,8 +219,8 @@ function NowCard({ state, today, onComplete, onPostpone, onTap }: { state: AppSt
         </div>
       ) : (
         <div className="now-task empty">
-          <p className="now-kicker">{day.length && done === day.length ? '¡Todo hecho por hoy!' : 'Nada pendiente'}</p>
-          <p className="now-free">Disfruta de tu tiempo libre. Si se te ocurre algo, pulsa «Añadir».</p>
+          <p className="now-kicker">{day.length && done === day.length ? '¡Todo hecho! Eres una máquina' : 'Nada pendiente por aquí'}</p>
+          <p className="now-free">Tiempo libre de verdad. Disfrútalo sin culpa (o pulsa «Añadir tarea» si te pica el gusanillo).</p>
         </div>
       )}
     </section>
@@ -242,6 +243,7 @@ export function TodayView(props: Props) {
               {greeting()}
               {p.name ? `, ${p.name}` : ''}
             </h1>
+            <p className="today-phrase">{phraseOfDay(today)}</p>
           </div>
           <div className="head-actions">
             <button className={`energy-pill ${declared ? '' : 'pulse'}`} onClick={props.onEnergy} aria-label="Cambiar energía de hoy">
@@ -269,18 +271,6 @@ export function TodayView(props: Props) {
 
       <NowCard state={state} today={today} onComplete={props.onComplete} onPostpone={props.onPostpone} onTap={props.onTap} />
 
-      {!state.persona && (
-        <button className="quiz-invite" onClick={props.onQuiz}>
-          <span className="qi-icon">
-            <Icon name="spark" size={24} />
-          </span>
-          <span className="grow">
-            <strong>Descubre tu perfil</strong>
-            <small>6 preguntas · ajusto tu plan a ti</small>
-          </span>
-          <span className="qi-go">›</span>
-        </button>
-      )}
 
       <h2 className="section-title">Tu día</h2>
       <div className="card agenda-card" data-tour="dia">

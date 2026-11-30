@@ -1,0 +1,91 @@
+/**
+ * Tipos de cosas y sus colores:
+ *  - Rocas: tus obligaciones inamovibles (gris piedra, cada una con su tono).
+ *  - Proyectos con plazo: de verde a rojo según el margen que queda y cuántas veces se han aplazado.
+ *  - Aspiraciones recurrentes: azul. Banalidades: morado. Lo demás: el color de su categoría.
+ */
+import type { AppState, Task } from '../types';
+import { taskColor } from '../types';
+import { doneMinutes, firstPlanned, replanMissing, postponeSession, type Ctx, type Result } from './scheduler';
+import { diffDays, fmtDuration } from './time';
+
+export type Urgency = 'verde' | 'amarillo' | 'naranja' | 'rojo';
+export const URGENCY_COLOR: Record<Urgency, string> = { verde: '#3FAE7E', amarillo: '#E8B23A', naranja: '#EE8A3C', rojo: '#E0574A' };
+export const URGENCY_TEXT: Record<Urgency, string> = {
+  verde: 'Vas sobrado: hay margen de sobra',
+  amarillo: 'Va bien, pero no lo dejes dormir',
+  naranja: 'Se acerca la fecha: esta semana toca darle caña',
+  rojo: 'Esto ya no aguanta más aplazamientos',
+};
+export const ROCK_COLORS = ['#6E7B8B', '#8C7A68', '#5E7A72', '#7C6F8E', '#8B6B6B', '#6A8199'];
+export const WORK_COLOR = '#5B6676';
+export const ASPIRATION_COLOR = '#3E8FC0';
+export const BANAL_COLOR = '#9C6ADE';
+
+const LEVELS: Urgency[] = ['verde', 'amarillo', 'naranja', 'rojo'];
+
+export const isProjectTask = (t: Task) => t.kind === 'flexible' && (t.isProject || !!t.deadline || t.totalMinutes > 60);
+
+/** Cómo de urgente va un proyecto (con plazo o aplazado muchas veces) */
+export function urgencyOf(state: AppState, t: Task, today: string): { level: Urgency; text: string; pct: number } {
+  const done = doneMinutes(state, t.id);
+  const pct = Math.min(1, done / Math.max(1, t.totalMinutes));
+  const remaining = Math.max(0, t.totalMinutes - done);
+  if (remaining <= 0) return { level: 'verde', text: '¡Terminado! Eres una máquina', pct };
+  let lvl = 0;
+  if (t.deadline) {
+    const daysLeft = Math.max(1, diffDays(today, t.deadline) + 1);
+    const perDay = remaining / daysLeft;
+    lvl = perDay <= 20 ? 0 : perDay <= 45 ? 1 : perDay <= 90 ? 2 : 3;
+    if ((state.unplaced[t.id] ?? 0) > 0) lvl = 3;
+  }
+  lvl += Math.floor((t.postponed ?? 0) / 2);
+  // si no le haces caso en dos semanas, también sube
+  const last = state.sessions.filter((x) => x.taskId === t.id && x.status === 'done').map((x) => x.date).sort().pop();
+  if (diffDays(last ?? t.createdAt, today) > 14) lvl += 1;
+  const level = LEVELS[Math.min(3, lvl)];
+  const extra = t.postponed ? ` (aplazado ${t.postponed} ${t.postponed === 1 ? 'vez' : 'veces'})` : '';
+  return { level, text: URGENCY_TEXT[level] + extra, pct };
+}
+
+/** El color de cada cosa según su tipo */
+export function colorOf(state: AppState, t: Task | undefined, today: string): string {
+  if (!t) return '#8797AD';
+  if (t.role === 'obligacion') {
+    const rocks = state.tasks.filter((x) => x.role === 'obligacion');
+    return ROCK_COLORS[Math.max(0, rocks.findIndex((x) => x.id === t.id)) % ROCK_COLORS.length];
+  }
+  if (isProjectTask(t)) return URGENCY_COLOR[urgencyOf(state, t, today).level];
+  if (t.role === 'banalidad') return BANAL_COLOR;
+  if (t.role === 'aspiracion') return ASPIRATION_COLOR;
+  return taskColor(t);
+}
+
+/**
+ * Aplazar preguntando cuánto has avanzado: lo avanzado cuenta (y se celebra), lo que falta se recoloca.
+ * `fraction`: 0 (nada), 0.25, 0.5, 0.75…
+ */
+export function postponeWithProgress(state: AppState, id: string, fraction: number, ctx: Ctx): Result {
+  const s0 = state.sessions.find((x) => x.id === id);
+  const task = s0 && state.tasks.find((t) => t.id === s0.taskId);
+  if (!s0 || !task) return { state };
+  const bump = (st: AppState): AppState => ({ ...st, tasks: st.tasks.map((t) => (t.id === task.id ? { ...t, postponed: (t.postponed ?? 0) + 1 } : t)) });
+  if (fraction <= 0 || task.kind !== 'flexible') {
+    const r = postponeSession(state, id, ctx);
+    return { state: bump(r.state), message: r.message };
+  }
+  const doneMin = Math.max(5, Math.round((s0.duration * fraction) / 5) * 5);
+  let s: AppState = {
+    ...state,
+    sessions: state.sessions.map((x) => (x.id === id ? { ...x, duration: doneMin, status: 'done', completedAt: ctx.today } : x)),
+  };
+  s = replanMissing(s, task.id, ctx.today, ctx);
+  s = bump(s);
+  const pctNow = Math.round((doneMinutes(s, task.id) / Math.max(1, task.totalMinutes)) * 100);
+  const gained = Math.max(1, Math.round((doneMin / Math.max(1, task.totalMinutes)) * 100));
+  const next = firstPlanned(s, task.id, ctx.today);
+  return {
+    state: s,
+    message: `¡Bien ahí! +${gained} % en «${task.title}» (llevas un ${pctNow} %). Los ${fmtDuration(s0.duration - doneMin)} que faltan los dejo para ${next ? 'la próxima' : 'cuando haya hueco'}.`,
+  };
+}

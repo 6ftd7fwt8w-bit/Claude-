@@ -1,55 +1,104 @@
-import { useState, type CSSProperties } from 'react';
-import { DEFAULT_PROFILE, catById, type Profile } from '../types';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { CATEGORIES, DEFAULT_PROFILE, catById, type AppState, type CategoryId, type Profile } from '../types';
 import type { NewTaskInput } from '../lib/scheduler';
 import { detectCategory, parseQuick } from '../lib/parse';
-import { fmtDuration, minToHm, todayKey } from '../lib/time';
-import { toDraft, toTask } from './QuickCapture';
+import { buildPlan, dutyTasks, isWorkDuty, profileWithDuties, type Duty } from '../lib/onboard';
+import { addDays, fmtDuration, fmtShort, minToHm, todayKey, weekStart } from '../lib/time';
+import { currentCtx } from '../store';
 import { CatIcon, Icon, type IconName } from './Icons';
 import { DayPicker, TimeInput } from './ui';
+import { ColorLegend, WeekGrid } from './WeekGrid';
 
-type Step = 'hola' | 'dia' | 'obligaciones' | 'actividad' | 'proyecto' | 'listo';
-const STEPS: Step[] = ['hola', 'dia', 'obligaciones', 'actividad', 'proyecto', 'listo'];
-
-export interface Duty {
-  title: string;
-  days: number[];
-  start: number;
-  end: number;
-}
+type Step = 'hola' | 'rocas' | 'rocas-cal' | 'retos' | 'banal' | 'final';
+const STEPS: Step[] = ['hola', 'rocas', 'rocas-cal', 'retos', 'banal', 'final'];
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
-const DUTY_PRESETS: { title: string; icon: IconName; days: number[]; start: number; end: number }[] = [
-  { title: 'Trabajo', icon: 'trabajo', days: WEEKDAYS, start: 9 * 60, end: 18 * 60 },
-  { title: 'Clases o estudiar', icon: 'book', days: WEEKDAYS, start: 9 * 60, end: 14 * 60 },
-  { title: 'Llevar a los niños al cole', icon: 'familia', days: WEEKDAYS, start: 8 * 60 + 30, end: 9 * 60 },
-  { title: 'Tareas de casa', icon: 'hogar', days: [1, 2, 3, 4, 5, 6], start: 10 * 60, end: 12 * 60 },
-  { title: 'Cocinar', icon: 'meal', days: [1, 2, 3, 4, 5, 6, 0], start: 13 * 60, end: 14 * 60 },
-  { title: 'Cuidar de alguien', icon: 'person', days: WEEKDAYS, start: 17 * 60, end: 19 * 60 },
+const WEEKEND = [6, 0];
+const ALL = [1, 2, 3, 4, 5, 6, 0];
+const DUTY_PRESETS: { title: string; icon: IconName; days: number[]; start: number; end: number; category: CategoryId }[] = [
+  { title: 'Trabajar', icon: 'trabajo', days: WEEKDAYS, start: 9 * 60, end: 18 * 60, category: 'trabajo' },
+  { title: 'Llevar a los niños al cole', icon: 'familia', days: WEEKDAYS, start: 8 * 60 + 30, end: 9 * 60, category: 'familia' },
+  { title: 'Recoger a los niños', icon: 'familia', days: WEEKDAYS, start: 16 * 60 + 30, end: 17 * 60, category: 'familia' },
+  { title: 'Hacer la comida', icon: 'meal', days: ALL, start: 13 * 60 + 15, end: 14 * 60, category: 'hogar' },
+  { title: 'Comer', icon: 'meal', days: ALL, start: 14 * 60, end: 15 * 60, category: 'hogar' },
+  { title: 'Hacer la cena', icon: 'meal', days: ALL, start: 20 * 60 + 15, end: 21 * 60, category: 'hogar' },
+  { title: 'Cenar', icon: 'meal', days: ALL, start: 21 * 60, end: 21 * 60 + 45, category: 'hogar' },
+  { title: 'Clases o estudiar', icon: 'book', days: WEEKDAYS, start: 9 * 60, end: 14 * 60, category: 'trabajo' },
+  { title: 'Tareas de casa', icon: 'hogar', days: [1, 2, 3, 4, 5, 6], start: 10 * 60, end: 11 * 60, category: 'hogar' },
 ];
-const isWork = (t: string) => /trabaj|oficina|clases|estudi|universidad|instituto/i.test(t);
+const RETO_EXAMPLES = ['Apuntarme a nadar', 'Crear una app', 'Montar una maqueta con mi hijo', 'Hacer ejercicio 3 días a la semana', 'Abdominales 2 días por semana'];
+const BANAL_EXAMPLES = ['Hacer puzles', 'Jugar a videojuegos', 'Ver una serie', 'Leer novelas', 'Tocar la guitarra', 'Pintar', 'Quedar con amigos'];
 const DAY_SHORT = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+const same = (a: number[], b: number[]) => a.length === b.length && b.every((x) => a.includes(x));
 const daysLabel = (d: number[]) =>
-  d.length === 7 ? 'Todos los días' : d.length === 5 && WEEKDAYS.every((x) => d.includes(x)) ? 'De lunes a viernes' : [1, 2, 3, 4, 5, 6, 0].filter((x) => d.includes(x)).map((x) => DAY_SHORT[x]).join(' ');
+  same(d, ALL) ? 'Todos los días' : same(d, WEEKDAYS) ? 'Entre semana' : same(d, WEEKEND) ? 'Fines de semana' : ALL.filter((x) => d.includes(x)).map((x) => DAY_SHORT[x]).join(' ');
+
+type Freq = 'dia' | 'semana' | 'mes' | 'fecha' | 'libre';
+interface Reto {
+  title: string;
+  freq: Freq;
+  times: number;
+  minutes: number;
+  when: 'any' | 'weekdays' | 'weekends';
+  hours: number;
+  deadline: string;
+  category: CategoryId;
+}
+
+function retoFromText(raw: string, today: string): Reto {
+  // «2 días por semana», «3 días a la semana»: lo entiendo y lo quito del título
+  const m = /\s*(\d+)\s*d[ií]as?\s*(?:a|por|en)\s*(?:la\s*)?semana/i.exec(raw);
+  const text = m ? raw.replace(m[0], ` ${m[1]} veces por semana`) : raw;
+  const q = parseQuick(text, today);
+  const freq: Freq = q.timesPerMonth ? 'mes' : q.timesPerWeek ? (q.timesPerWeek >= 7 ? 'dia' : 'semana') : q.deadline ? 'fecha' : /aprender|crear|montar|escribir|construir|terminar|preparar/i.test(text) ? 'libre' : 'semana';
+  return {
+    title: q.title || text.trim(),
+    freq,
+    times: q.timesPerMonth ?? q.timesPerWeek ?? 2,
+    minutes: q.totalMinutes && freq !== 'fecha' && freq !== 'libre' ? q.totalMinutes : 45,
+    when: 'any',
+    hours: freq === 'fecha' || freq === 'libre' ? Math.round((q.totalMinutes ?? 20 * 60) / 60) : 20,
+    deadline: q.deadline ?? addDays(today, 60),
+    category: q.category ?? detectCategory(text) ?? 'proyectos',
+  };
+}
+
+function retoToTask(r: Reto): NewTaskInput {
+  const base = { title: r.title, category: r.category, role: 'aspiracion' as const };
+  if (r.freq === 'fecha' || r.freq === 'libre')
+    return { ...base, kind: 'flexible', totalMinutes: r.hours * 60, sessionMinutes: 60, deadline: r.freq === 'fecha' ? r.deadline : undefined, isProject: true };
+  if (r.freq === 'mes') return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerMonth: r.times, dayType: r.when };
+  return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.freq === 'dia' ? 7 : r.times, dayType: r.when };
+}
+
+function describeReto(r: Reto): string {
+  if (r.freq === 'fecha') return `${r.hours} h en total · hasta el ${fmtShort(r.deadline)}`;
+  if (r.freq === 'libre') return `${r.hours} h en total · sin prisa`;
+  const when = r.when === 'weekdays' ? ' · entre semana' : r.when === 'weekends' ? ' · findes' : '';
+  if (r.freq === 'dia') return `Cada día · ${fmtDuration(r.minutes)}${when}`;
+  if (r.freq === 'mes') return `${r.times}× al mes · ${fmtDuration(r.minutes)}${when}`;
+  return `${r.times}× por semana · ${fmtDuration(r.minutes)}${when}`;
+}
 
 /**
- * Primera vez: en 1 minuto la persona deja su semana real preparada.
- * Nada inventado: solo lo que ella pone.
+ * La encuesta inicial: tus rocas, tu calendario, tus retos y tus banalidades.
+ * Al final, tu semana montada.
  */
-export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]) => void }) {
+export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
   const today = todayKey();
   const [step, setStep] = useState<Step>('hola');
   const [p, setP] = useState<Profile>({ ...DEFAULT_PROFILE, works: false, commute: 0 });
   const [duties, setDuties] = useState<Duty[]>([]);
   const [open, setOpen] = useState<number | null>(null);
   const [custom, setCustom] = useState('');
-  const [activities, setActivities] = useState<NewTaskInput[]>([]);
-  const [project, setProject] = useState<NewTaskInput | null>(null);
-  const set = (patch: Partial<Profile>) => setP((x) => ({ ...x, ...patch }));
+  const [retos, setRetos] = useState<Reto[]>([]);
+  const [banal, setBanal] = useState<string[]>([]);
   const i = STEPS.indexOf(step);
   const go = (s: Step) => {
     setStep(s);
     window.scrollTo({ top: 0 });
   };
+  const name = p.name.trim();
 
   const addDuty = (d: Duty) => {
     setDuties((x) => [...x, d]);
@@ -57,29 +106,21 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
   };
   const setDuty = (k: number, patch: Partial<Duty>) => setDuties((x) => x.map((d, j) => (j === k ? { ...d, ...patch } : d)));
 
-  const finish = () => {
-    const work = duties.find((d) => isWork(d.title));
-    const profile: Profile = work
-      ? { ...p, works: true, workDays: work.days, workStart: work.start, workEnd: work.end, createdAt: today }
-      : { ...p, works: false, createdAt: today };
-    const dutyTasks: NewTaskInput[] = duties
-      .filter((d) => d !== work)
-      .map((d) => ({
-        title: d.title,
-        category: detectCategory(d.title) ?? 'hogar',
-        kind: 'habito',
-        totalMinutes: Math.max(15, d.end - d.start),
-        timesPerWeek: d.days.length,
-        days: d.days,
-        fixedStart: d.start,
-        routine: true,
-      }));
-    onDone(profile, [...dutyTasks, ...activities, ...(project ? [project] : [])]);
-  };
+  const profile = useMemo(() => profileWithDuties(p, duties), [p, duties]);
+  const tasks = useMemo<NewTaskInput[]>(
+    () => [
+      ...dutyTasks(duties),
+      ...retos.map(retoToTask),
+      ...banal.map((b) => ({ title: b, category: 'aficiones' as CategoryId, kind: 'habito' as const, totalMinutes: 60, timesPerWeek: 1, role: 'banalidad' as const })),
+    ],
+    [duties, retos, banal],
+  );
+  const rocksState = useMemo(() => (step === 'rocas-cal' ? buildPlan(null, profile, dutyTasks(duties), currentCtx()) : null), [step, profile, duties]);
+  const finalState = useMemo(() => (step === 'final' ? buildPlan(null, profile, tasks, currentCtx()) : null), [step, profile, tasks]);
 
   return (
     <div className="quiz">
-      {i > 0 && step !== 'listo' && (
+      {i > 0 && (
         <div className="quiz-top">
           <button className="quiz-back" aria-label="Atrás" onClick={() => go(STEPS[i - 1])}>
             ‹
@@ -88,7 +129,7 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
             <span style={{ width: `${(i / (STEPS.length - 1)) * 100}%` }} />
           </span>
           <span className="quiz-count">
-            {i}/{STEPS.length - 2}
+            {i}/{STEPS.length - 1}
           </span>
         </div>
       )}
@@ -98,7 +139,7 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
           <div className="hello quiz-hello">
             <div className="hello-art small" aria-hidden="true">
               <div className="hello-sun">
-                <Icon name="leaf" size={44} />
+                <Icon name="spark" size={44} />
               </div>
               {(['bienestar', 'pareja', 'proyectos', 'social', 'aficiones', 'familia'] as const).map((c, k) => (
                 <span key={c} className={`hello-orbit o${k}`}>
@@ -106,36 +147,37 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
                 </span>
               ))}
             </div>
-            <h1>Sereno</h1>
-            <p className="lead">Te ayudo a conseguir lo que quieres sin sacrificar lo que más te importa.</p>
-            <p className="muted">En 1 minuto dejamos tu semana preparada.</p>
-            <input className="quiz-input center-input" value={p.name} placeholder="¿Cómo te llamas?" onChange={(e) => set({ name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && go('dia')} />
-          </div>
-        )}
-
-        {step === 'dia' && (
-          <div className="quiz-card">
-            <span className="quiz-icon">
-              <Icon name="sunrise" size={34} />
-            </span>
-            <h2 className="quiz-title">{p.name ? `${p.name}, ¿a qué hora` : '¿A qué hora'} empieza y acaba tu día?</h2>
-            <div className="row2 big-times">
-              <TimeInput label="Me levanto" value={p.wake} onChange={(wake) => set({ wake })} />
-              <TimeInput label="Me acuesto" value={p.bed} onChange={(bed) => set({ bed })} />
+            <h1>Hola, soy Sereno</h1>
+            <p className="lead">Tu agenda con cerebro. Te ayudo a sacar tu máximo potencial: rendir más, llegar a todo y no dejarte nada en el tintero.</p>
+            <div className="trick">
+              <p className="trick-k">
+                <Icon name="run" size={18} /> El truco
+              </p>
+              <p>
+                ¿Sabías que moverte un rato antes de ponerte con algo importante te deja la cabeza más despierta? Yo monto tu día así:
+                <strong> combino tus cosas para que rindas al máximo</strong>, sin estrés y sin culpa.
+              </p>
             </div>
+            <input className="quiz-input center-input" value={p.name} placeholder="¿Cómo te llamo?" onChange={(e) => setP({ ...p, name: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && go('rocas')} />
           </div>
         )}
 
-        {step === 'obligaciones' && (
+        {step === 'rocas' && (
           <div className="quiz-card">
-            <span className="quiz-icon">
-              <Icon name="calendar" size={34} />
-            </span>
-            <h2 className="quiz-title">¿Qué tienes que hacer sí o sí cada semana?</h2>
-            <p className="muted">Tus obligaciones y a qué hora. Así nunca te pongo nada encima.</p>
+            <h2 className="quiz-title">{name ? `${name}, empecemos` : 'Empecemos'} por lo que no se negocia</h2>
+            <p className="muted">
+              Tus <strong>rocas</strong>: obligaciones que no se mueven ni con agua caliente. Toca las tuyas y ajusta días y horas.
+            </p>
+            <div className="day-range">
+              <Icon name="sunrise" size={20} />
+              <span>Tu día va de</span>
+              <TimeInput label="" value={p.wake} onChange={(wake) => setP({ ...p, wake })} />
+              <span>a</span>
+              <TimeInput label="" value={p.bed} onChange={(bed) => setP({ ...p, bed })} />
+            </div>
             <div className="duty-presets">
               {DUTY_PRESETS.filter((x) => !duties.some((d) => d.title === x.title)).map((x) => (
-                <button key={x.title} className="duty-preset" onClick={() => addDuty({ title: x.title, days: x.days, start: x.start, end: x.end })}>
+                <button key={x.title} className="duty-preset" onClick={() => addDuty({ title: x.title, days: x.days, start: x.start, end: x.end, category: x.category })}>
                   <Icon name={x.icon} size={20} />
                   {x.title}
                   <span className="dp-plus">+</span>
@@ -146,11 +188,11 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
               <input
                 className="quiz-input"
                 value={custom}
-                placeholder="Otra: «Ir a ver a mi madre»"
+                placeholder="Otra: «Visitar a mi madre»"
                 onChange={(e) => setCustom(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && custom.trim()) {
-                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60 });
+                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60, category: detectCategory(custom) ?? 'hogar' });
                     setCustom('');
                   }
                 }}
@@ -160,7 +202,7 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
                   className="mine-add"
                   aria-label="Añadir"
                   onClick={() => {
-                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60 });
+                    addDuty({ title: custom.trim(), days: WEEKDAYS, start: 17 * 60, end: 18 * 60, category: detectCategory(custom) ?? 'hogar' });
                     setCustom('');
                   }}
                 >
@@ -171,7 +213,7 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
             {duties.length > 0 && (
               <div className="duties">
                 {duties.map((d, k) => {
-                  const cat = isWork(d.title) ? 'trabajo' : detectCategory(d.title) ?? 'hogar';
+                  const cat = isWorkDuty(d.title) ? 'trabajo' : d.category;
                   return (
                     <div key={k} className={`duty ${open === k ? 'open' : ''}`} style={{ '--cat': catById(cat).color } as CSSProperties}>
                       <button className="duty-head" onClick={() => setOpen(open === k ? null : k)}>
@@ -186,10 +228,31 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
                       </button>
                       {open === k && (
                         <div className="duty-body">
+                          <div className="chips">
+                            {(
+                              [
+                                ['Entre semana', WEEKDAYS],
+                                ['Fines de semana', WEEKEND],
+                                ['Todos los días', ALL],
+                              ] as [string, number[]][]
+                            ).map(([l, v]) => (
+                              <button key={l} className={`chip ${same(d.days, v) ? 'on' : ''}`} onClick={() => setDuty(k, { days: v })}>
+                                {l}
+                              </button>
+                            ))}
+                          </div>
                           <DayPicker value={d.days} onChange={(days) => setDuty(k, { days })} />
                           <div className="row2">
                             <TimeInput label="De" value={d.start} onChange={(start) => setDuty(k, { start })} />
                             <TimeInput label="A" value={d.end} onChange={(end) => setDuty(k, { end })} />
+                          </div>
+                          <span className="muted small">Lo he puesto en {catById(cat).label}. ¿Es otra cosa?</span>
+                          <div className="cat-row">
+                            {CATEGORIES.map((c) => (
+                              <button key={c.id} className={d.category === c.id ? 'on' : ''} aria-label={c.label} title={c.label} onClick={() => setDuty(k, { category: c.id })}>
+                                <CatIcon cat={c.id} size={30} />
+                              </button>
+                            ))}
                           </div>
                           <button className="link danger-link" onClick={() => (setDuties((x) => x.filter((_, j) => j !== k)), setOpen(null))}>
                             Quitar
@@ -204,97 +267,107 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
           </div>
         )}
 
-        {step === 'actividad' && (
-          <Teach
-            icon="aficiones"
-            title="Ahora tú: añade algo que quieras hacer y nunca encuentras tiempo"
-            how="Escríbelo como se lo dirías a un amigo. Yo entiendo cuándo y cuánto, y le busco hueco."
-            examples={['Tocar la guitarra 2 veces por semana', 'Ir a correr los martes y jueves', 'Leer 30 min cada día']}
-            placeholder="Ej.: Yoga 2 veces por semana"
-            kind="actividad"
-            items={activities}
-            onAdd={(t) => setActivities((x) => [...x, t])}
-            onRemove={(k) => setActivities((x) => x.filter((_, j) => j !== k))}
-          />
-        )}
-
-        {step === 'proyecto' && (
-          <Teach
-            icon="proyectos"
-            title="¿Hay algún proyecto en el que quieras avanzar?"
-            how="Algo más grande que se hace poco a poco. Lo parto en ratos y te enseño cómo avanzas."
-            examples={['Escribir mi libro 20 h', 'Aprender inglés 30 h antes de junio', 'Ordenar el trastero 4 h']}
-            placeholder="Ej.: Montar mi web 10 h"
-            kind="proyecto"
-            items={project ? [project] : []}
-            onAdd={(t) => setProject(t)}
-            onRemove={() => setProject(null)}
-          />
-        )}
-
-        {step === 'listo' && (
-          <div className="quiz-card ready">
-            <span className="sa-done-icon">
-              <Icon name="check" size={36} />
-            </span>
-            <h2 className="quiz-title">¡Tu semana está lista{p.name ? `, ${p.name}` : ''}!</h2>
-            <p className="muted">Esto es lo que he preparado con lo que me has contado:</p>
-            <div className="ready-list">
-              {duties.map((d) => (
-                <span key={d.title}>
-                  <CatIcon cat={isWork(d.title) ? 'trabajo' : detectCategory(d.title) ?? 'hogar'} title={d.title} size={34} />
-                  <span className="grow">
-                    <strong>{d.title}</strong>
-                    <small>
-                      {daysLabel(d.days)} · {minToHm(d.start)}–{minToHm(d.end)}
-                    </small>
-                  </span>
-                </span>
-              ))}
-              {[...activities, ...(project ? [project] : [])].map((t) => (
-                <span key={t.title}>
-                  <CatIcon cat={t.category} title={t.title} size={34} />
-                  <span className="grow">
-                    <strong>{t.title}</strong>
-                    <small>{describe(t)} · en tus huecos libres</small>
-                  </span>
-                </span>
-              ))}
-              {!duties.length && !activities.length && !project && <p className="muted">Nada todavía: podrás añadirlo cuando quieras con «Añadir».</p>}
+        {step === 'rocas-cal' && rocksState && (
+          <div className="quiz-card">
+            <h2 className="quiz-title">Este es tu calendario de rocas</h2>
+            <p className="muted">
+              Estas horas son sagradas: <strong>ahí no te pongo nada, palabra</strong>. Lo blanco es tuyo para conquistar.
+            </p>
+            <div className="card wg-card">
+              <WeekGrid state={rocksState} week={weekStart(today)} today={today} hour={26} only="obligaciones" />
             </div>
+            <p className="next-hint">
+              <Icon name="spark" size={18} /> Ahora lo divertido: vamos a hablar de tus proyectos y tus sueños.
+            </p>
+          </div>
+        )}
+
+        {step === 'retos' && <Retos retos={retos} setRetos={setRetos} />}
+
+        {step === 'banal' && (
+          <div className="quiz-card">
+            <h2 className="quiz-title">Y ahora, tus banalidades</h2>
+            <p className="muted">
+              Lo que haces <strong>porque sí</strong>: sin sacar nada a cambio y sin remordimientos. Puzles, videojuegos, una serie, la guitarra… Tu tiempo libre de verdad.
+            </p>
+            <div className="study-note">
+              <Icon name="book" size={18} />
+              <span>
+                <strong>No es perder el tiempo.</strong> Mientras la gente hacía algo de ocio que le gustaba, su estrés bajaba un 34 % (Zawadzki et al., 2015). Y quien
+                dedica tiempo a sus aficiones se siente más satisfecho y con mejor salud (Pressman et al., 2009).
+              </span>
+            </div>
+            <div className="chips banal-chips">
+              {BANAL_EXAMPLES.filter((b) => !banal.includes(b)).map((b) => (
+                <button key={b} className="chip example" onClick={() => setBanal((x) => [...x, b])}>
+                  + {b}
+                </button>
+              ))}
+            </div>
+            <BanalInput onAdd={(b) => setBanal((x) => (x.includes(b) ? x : [...x, b]))} />
+            {banal.length > 0 && (
+              <div className="ready-list">
+                {banal.map((b) => (
+                  <span key={b} className="added-item">
+                    <span className="added-check">
+                      <Icon name="check" size={14} />
+                    </span>
+                    <CatIcon cat="aficiones" title={b} size={34} color="#9C6ADE" />
+                    <span className="grow">
+                      <strong>{b}</strong>
+                      <small>Te lo meto en tus ratos libres</small>
+                    </span>
+                    <button className="icon-btn" aria-label={`Quitar ${b}`} onClick={() => setBanal((x) => x.filter((y) => y !== b))}>
+                      ✕
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 'final' && finalState && (
+          <div className="quiz-card">
+            <h2 className="quiz-title">¡Tachán! Esta es tu semana{name ? `, ${name}` : ''}</h2>
+            <p className="muted">Rocas en su sitio, tus retos en tus mejores huecos y hueco para tus banalidades. ¿A que mola?</p>
+            <div className="card wg-card">
+              <WeekGrid state={finalState} week={weekStart(today)} today={today} hour={26} />
+            </div>
+            <ColorLegend compact />
           </div>
         )}
       </div>
 
       <div className="quiz-actions">
         {step === 'hola' && (
-          <button className="btn primary wide" onClick={() => go('dia')}>
-            Empezar
+          <button className="btn primary wide" onClick={() => go('rocas')}>
+            Vamos a organizar tus cosas
           </button>
         )}
-        {step === 'dia' && (
-          <button className="btn primary wide" onClick={() => go('obligaciones')}>
-            Siguiente
+        {step === 'rocas' && (
+          <button className="btn primary wide" onClick={() => go('rocas-cal')}>
+            {duties.length ? 'Ver mi calendario' : 'No tengo obligaciones fijas'}
           </button>
         )}
-        {step === 'obligaciones' && (
-          <button className="btn primary wide" onClick={() => go('actividad')}>
-            {duties.length ? 'Siguiente' : 'No tengo obligaciones fijas'}
+        {step === 'rocas-cal' && (
+          <button className="btn primary wide" onClick={() => go('retos')}>
+            Vamos a por lo bueno
           </button>
         )}
-        {step === 'actividad' && (
-          <button className="btn primary wide" onClick={() => go('proyecto')}>
-            {activities.length ? 'Siguiente' : 'Ahora no'}
+        {step === 'retos' && (
+          <button className="btn primary wide" onClick={() => go('banal')}>
+            {retos.length ? 'Siguiente' : 'Ahora no, gracias'}
           </button>
         )}
-        {step === 'proyecto' && (
-          <button className="btn primary wide" onClick={() => go('listo')}>
-            {project ? 'Siguiente' : 'Ahora no'}
+        {step === 'banal' && (
+          <button className="btn primary wide" onClick={() => go('final')}>
+            Montar mi semana
           </button>
         )}
-        {step === 'listo' && (
-          <button className="btn primary wide" onClick={finish}>
-            Ver mi semana
+        {step === 'final' && finalState && (
+          <button className="btn primary wide" onClick={() => onDone(finalState)}>
+            ¡Al lío!
           </button>
         )}
       </div>
@@ -302,161 +375,164 @@ export function Welcome({ onDone }: { onDone: (p: Profile, tasks: NewTaskInput[]
   );
 }
 
-function describe(t: NewTaskInput): string {
-  if (t.kind === 'habito') return t.timesPerMonth ? `${t.timesPerMonth}× al mes · ${fmtDuration(t.totalMinutes)}` : `${t.days?.length || t.timesPerWeek}× por semana · ${fmtDuration(t.totalMinutes)}`;
-  if (t.kind === 'flexible') return `${fmtDuration(t.totalMinutes)} en total`;
-  return fmtDuration(t.totalMinutes);
+function BanalInput({ onAdd }: { onAdd: (t: string) => void }) {
+  const [t, setT] = useState('');
+  const add = () => {
+    if (!t.trim()) return;
+    onAdd(t.trim().charAt(0).toUpperCase() + t.trim().slice(1));
+    setT('');
+  };
+  return (
+    <div className="mine">
+      <input className="quiz-input" value={t} placeholder="Otra: «Hacer maquetas»" onChange={(e) => setT(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      {t.trim() && (
+        <button className="mine-add" aria-label="Añadir" onClick={add}>
+          <Icon name="plus" size={18} />
+        </button>
+      )}
+    </div>
+  );
 }
 
-/** Enseña a añadir y hace que la persona lo haga ella misma */
-function Teach({
-  icon,
-  title,
-  how,
-  examples,
-  placeholder,
-  kind,
-  items,
-  onAdd,
-  onRemove,
-}: {
-  icon: IconName;
-  title: string;
-  how: string;
-  examples: string[];
-  placeholder: string;
-  kind: 'actividad' | 'proyecto';
-  items: NewTaskInput[];
-  onAdd: (t: NewTaskInput) => void;
-  onRemove: (k: number) => void;
-}) {
+const FREQS: { id: Freq; label: string; hint: string }[] = [
+  { id: 'dia', label: 'Cada día', hint: 'Un ratito diario' },
+  { id: 'semana', label: 'Cada semana', hint: 'Unas veces por semana' },
+  { id: 'mes', label: 'Cada mes', hint: 'Unas veces al mes' },
+  { id: 'fecha', label: 'Hasta una fecha', hint: 'Un proyecto con fin' },
+  { id: 'libre', label: 'Sin fecha', hint: 'Un proyecto, a tu ritmo' },
+];
+
+/** Proyectos y aspiraciones: escribes, eliges cada cuánto y listo */
+function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) => Reto[]) => void }) {
   const today = todayKey();
+  const [d, setD] = useState<Reto | null>(null);
   const [text, setText] = useState('');
-  const [times, setTimes] = useState<number | null>(null);
-  const [minutes, setMinutes] = useState<number | null>(null);
-  const [hours, setHours] = useState<number | null>(null);
-  const [bump, setBump] = useState(0);
-
-  const preview = (): NewTaskInput | null => {
-    if (!text.trim()) return null;
-    if (kind === 'proyecto') {
-      const q = parseQuick(text, today);
-      const cat = q.category && ['proyectos', 'trabajo', 'aficiones'].includes(q.category) ? q.category : 'proyectos';
-      const total = hours ? hours * 60 : q.totalMinutes ?? 10 * 60;
-      return { title: q.title || text.trim(), category: cat, kind: 'flexible', totalMinutes: total, sessionMinutes: 60, deadline: q.deadline, isProject: true };
-    }
-    const d = toDraft(text, today);
-    if (d.repeat === 'no' && d.mode === 'hueco') {
-      d.repeat = 'semana';
-      d.times = 2;
-      d.minutes = d.minutes > 120 ? 60 : d.minutes;
-    }
-    if (times) d.times = times;
-    if (minutes) d.minutes = minutes;
-    if (d.category === 'gestiones') d.category = 'aficiones';
-    return toTask(d, today);
+  const write = (t: string) => {
+    setText(t);
+    setD(t.trim() ? (old) => (old ? { ...retoFromText(t, today), freq: old.freq, times: old.times, minutes: old.minutes, when: old.when, hours: old.hours, deadline: old.deadline } : retoFromText(t, today)) : null);
   };
-  const t = preview();
+  const pickExample = (t: string) => {
+    setText(t);
+    setD(retoFromText(t, today));
+  };
+  const set = (patch: Partial<Reto>) => setD((x) => (x ? { ...x, ...patch } : x));
   const add = () => {
-    if (!t) return;
-    onAdd(t);
+    if (!d?.title.trim()) return;
+    setRetos((x) => [...x, d]);
+    setD(null);
     setText('');
-    setTimes(null);
-    setMinutes(null);
-    setHours(null);
-    setBump((b) => b + 1);
   };
-
   return (
     <div className="quiz-card">
-      <span className="quiz-icon">
-        <Icon name={icon} size={34} />
-      </span>
-      <h2 className="quiz-title">{title}</h2>
-      <p className="teach-how">
-        <Icon name="wand" size={18} /> {how}
-      </p>
-      <input className="sa-input" value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-      {!text && (
-        <div className="sa-examples">
-          <span className="muted small">Toca uno para probar:</span>
-          {examples.map((e) => (
-            <button key={e} className="sa-example" onClick={() => setText(e)}>
+      <h2 className="quiz-title">¿Qué quieres conseguir?</h2>
+      <p className="muted">Tus proyectos y retos: eso que llevas meses diciendo «el lunes empiezo». Escríbelo y dime cada cuánto.</p>
+      <input className="sa-input" value={text} placeholder="Ej.: Apuntarme a nadar" onChange={(e) => write(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+      {!d && (
+        <div className="chips banal-chips">
+          {RETO_EXAMPLES.map((e) => (
+            <button key={e} className="chip example" onClick={() => pickExample(e)}>
               {e}
             </button>
           ))}
         </div>
       )}
-      {t && (
-        <div className="sa-card teach-card" style={{ '--cat': catById(t.category).color } as CSSProperties}>
+      {d && (
+        <div className="sa-card reto-card" style={{ '--cat': catById(d.category).color } as CSSProperties}>
           <div className="sa-head">
-            <CatIcon cat={t.category} title={t.title} size={44} />
+            <CatIcon cat={d.category} title={d.title} size={44} />
             <span className="grow">
-              <strong>{t.title}</strong>
-              <small>
-                {catById(t.category).label} · {describe(t)}
-              </small>
+              <strong>{d.title}</strong>
+              <small>{describeReto(d)}</small>
             </span>
           </div>
-          {kind === 'actividad' && t.kind === 'habito' && !t.days?.length && !t.timesPerMonth && (
-            <div className="teach-chips">
-              <span className="muted small">Veces por semana</span>
+          <p className="reto-q">¿Cada cuánto?</p>
+          <div className="freq-grid">
+            {FREQS.map((f) => (
+              <button key={f.id} className={`freq ${d.freq === f.id ? 'on' : ''}`} onClick={() => set({ freq: f.id, times: f.id === 'mes' ? Math.min(d.times, 4) : d.times })}>
+                <strong>{f.label}</strong>
+                <small>{f.hint}</small>
+              </button>
+            ))}
+          </div>
+          {(d.freq === 'semana' || d.freq === 'mes') && (
+            <>
+              <p className="reto-q">¿Cuántas veces?</p>
               <div className="chips">
-                {[1, 2, 3, 5, 7].map((n) => (
-                  <button key={n} className={`chip ${t.timesPerWeek === n ? 'on' : ''}`} onClick={() => setTimes(n)}>
-                    {n === 7 ? 'Cada día' : `${n}×`}
+                {(d.freq === 'semana' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]).map((n) => (
+                  <button key={n} className={`chip ${d.times === n ? 'on' : ''}`} onClick={() => set({ times: n })}>
+                    {n}×
                   </button>
                 ))}
               </div>
-            </div>
+            </>
           )}
-          {kind === 'actividad' && (
-            <div className="teach-chips">
-              <span className="muted small">Cada vez</span>
+          {(d.freq === 'dia' || d.freq === 'semana' || d.freq === 'mes') && (
+            <>
+              <p className="reto-q">¿Cuánto rato cada vez?</p>
               <div className="chips">
-                {[15, 30, 60, 90].map((m) => (
-                  <button key={m} className={`chip ${t.totalMinutes === m ? 'on' : ''}`} onClick={() => setMinutes(m)}>
+                {[15, 30, 45, 60, 90, 120].map((m) => (
+                  <button key={m} className={`chip ${d.minutes === m ? 'on' : ''}`} onClick={() => set({ minutes: m })}>
                     {fmtDuration(m)}
                   </button>
                 ))}
               </div>
-            </div>
+              <p className="reto-q">¿Qué días?</p>
+              <div className="chips">
+                {(
+                  [
+                    ['any', 'Me da igual'],
+                    ['weekdays', 'Entre semana'],
+                    ['weekends', 'Findes'],
+                  ] as const
+                ).map(([v, l]) => (
+                  <button key={v} className={`chip ${d.when === v ? 'on' : ''}`} onClick={() => set({ when: v })}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
-          {kind === 'proyecto' && (
-            <div className="teach-chips">
-              <span className="muted small">Horas en total (más o menos)</span>
+          {(d.freq === 'fecha' || d.freq === 'libre') && (
+            <>
+              <p className="reto-q">¿Cuántas horas le echas en total? (a ojo)</p>
               <div className="chips">
                 {[5, 10, 20, 40, 80].map((h) => (
-                  <button key={h} className={`chip ${t.totalMinutes === h * 60 ? 'on' : ''}`} onClick={() => setHours(h)}>
+                  <button key={h} className={`chip ${d.hours === h ? 'on' : ''}`} onClick={() => set({ hours: h })}>
                     {h} h
                   </button>
                 ))}
               </div>
-            </div>
+            </>
+          )}
+          {d.freq === 'fecha' && (
+            <>
+              <p className="reto-q">¿Para cuándo?</p>
+              <input type="date" className="sa-date" value={d.deadline} min={today} onChange={(e) => e.target.value && set({ deadline: e.target.value })} />
+            </>
           )}
           <button className="btn primary wide sa-go" onClick={add}>
-            <Icon name="plus" size={20} /> Añadir
+            <Icon name="plus" size={20} /> Añadir reto
           </button>
         </div>
       )}
-      {items.length > 0 && (
-        <div className="ready-list added" key={bump}>
-          {items.map((x, k) => (
-            <span key={x.title + k} className="added-item">
+      {retos.length > 0 && (
+        <div className="ready-list">
+          {retos.map((r, k) => (
+            <span key={r.title + k} className="added-item">
               <span className="added-check">
                 <Icon name="check" size={14} />
               </span>
-              <CatIcon cat={x.category} title={x.title} size={34} />
+              <CatIcon cat={r.category} title={r.title} size={34} />
               <span className="grow">
-                <strong>{x.title}</strong>
-                <small>{describe(x)}</small>
+                <strong>{r.title}</strong>
+                <small>{describeReto(r)}</small>
               </span>
-              <button className="icon-btn" aria-label={`Quitar ${x.title}`} onClick={() => onRemove(k)}>
+              <button className="icon-btn" aria-label={`Quitar ${r.title}`} onClick={() => setRetos((x) => x.filter((_, j) => j !== k))}>
                 ✕
               </button>
             </span>
           ))}
-          {kind === 'actividad' && <p className="muted small">¡Bien! Puedes añadir otra o pasar al siguiente paso.</p>}
+          <p className="muted small">¡Así me gusta! ¿Otro? Escríbelo arriba.</p>
         </div>
       )}
     </div>

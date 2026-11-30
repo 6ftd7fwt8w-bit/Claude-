@@ -2,11 +2,12 @@ import { useState } from 'react';
 import type { AppState, Session } from '../types';
 import { catById } from '../types';
 import { bedEff, dayLoad, energyFor, sessionsOn, type Interval } from '../lib/scheduler';
-import { LEVEL_TEXT, tipsFor } from '../lib/tips';
+import { LEVEL_TEXT } from '../lib/tips';
 import { addDays, fmtDuration, fmtLong, fmtMonth, fmtShort, fromKey, minToHm, monthKey, nowMinutes, pad, weekStart } from '../lib/time';
 import { DayAgenda, type Block } from './DayAgenda';
 import { DayStrip, StripLegend } from './DayStrip';
 import { Icon } from './Icons';
+import { ColorLegend, WeekGrid } from './WeekGrid';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -35,7 +36,7 @@ export function CalendarView({
 }) {
   const [month, setMonth] = useState(monthKey(today));
   const [selected, setSelected] = useState(today);
-  const [mode, setMode] = useState<'mes' | 'semana'>('mes');
+  const [mode, setMode] = useState<'dia' | 'semana' | 'tiras' | 'mes'>('semana');
   const [week, setWeek] = useState(weekStart(today));
 
   const first = `${month}-01`;
@@ -54,93 +55,138 @@ export function CalendarView({
   const sel = dayLoad(state, selected);
   const selSessions = sessionsOn(state.sessions, selected);
 
+  const detail = (
+    <section className="card day-detail">
+      <p className="eyebrow cap">{fmtLong(selected)}</p>
+      <p className={`level-chip ${sel.level}`}>
+        {LEVEL_TEXT[sel.level]} · {fmtDuration(sel.planned)} de {fmtDuration(sel.capacity)} disponibles · energía {energyFor(state, selected)}%
+      </p>
+      {selSessions.length === 0 && <p className="muted">Nada por aquí. Día para respirar (o para liarla).</p>}
+      {selected >= today && (
+        <button className="add-day" onClick={() => onAddDay(selected)}>
+          <Icon name="plus" size={18} /> Añadir tarea {selected === today ? 'hoy' : `el ${fmtShort(selected).toLowerCase()}`}
+        </button>
+      )}
+      <DayAgenda
+        state={state}
+        date={selected}
+        now={selected === today ? nowMinutes() : undefined}
+        onTap={onTap}
+        onToggle={(s) => (s.status === 'done' ? onUndo(s) : selected <= today ? onComplete(s) : onTap(s))}
+        onTapTime={(m) => onTapTime(selected, m)}
+        onTapGap={selected >= today ? (g) => onTapGap(selected, g) : undefined}
+        onDrop={selected >= today ? onDrop : undefined}
+        onTapBlock={(b, m) => onTapBlock(selected, b, m)}
+      />
+    </section>
+  );
+
   return (
     <div className="view">
-      <div className="segmented two">
-        <button className={mode === 'mes' ? 'on' : ''} onClick={() => setMode('mes')}>
-          Mes
-        </button>
-        <button className={mode === 'semana' ? 'on' : ''} onClick={() => setMode('semana')}>
-          Semana
-        </button>
-      </div>
-      {mode === 'semana' ? (
-        <WeekView state={state} week={week} setWeek={setWeek} today={today} selected={selected} onSelect={setSelected} />
-      ) : (
-      <>
-      <header className="cal-head">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mes anterior">
-          ‹
-        </button>
-        <h1 className="cap">{fmtMonth(month)}</h1>
-        <button className="icon-btn" onClick={() => shift(1)} aria-label="Mes siguiente">
-          ›
-        </button>
-      </header>
-
-      <div className="cal-grid">
-        {WEEK.map((w) => (
-          <div key={w} className="cal-wd">
-            {w}
-          </div>
+      <div className="segmented four">
+        {(
+          [
+            ['dia', 'Día'],
+            ['semana', 'Semana'],
+            ['tiras', 'Tiras'],
+            ['mes', 'Mes'],
+          ] as const
+        ).map(([m, l]) => (
+          <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>
+            {l}
+          </button>
         ))}
-        {visible.map((d) => {
-          const inMonth = monthKey(d) === month;
-          const load = dayLoad(state, d);
-          const cats = [...new Set(sessionsOn(state.sessions, d).map((s) => taskCat.get(s.taskId)))].slice(0, 4);
-          return (
-            <button
-              key={d}
-              className={`cal-day ${load.level} ${inMonth ? '' : 'out'} ${d === today ? 'today' : ''} ${d === selected ? 'sel' : ''} ${d < today ? 'past' : ''}`}
-              onClick={() => setSelected(d)}
-              aria-label={`${fmtLong(d)}: ${LEVEL_TEXT[load.level]}`}
-            >
-              <span className="num">{Number(d.slice(8))}</span>
-              <span className="dots">
-                {cats.map((c) => c && <i key={c} style={{ background: catById(c).color }} />)}
-              </span>
-            </button>
-          );
-        })}
       </div>
 
-      <div className="legend">
-        <span><i className="lg libre" /> Libre</span>
-        <span><i className="lg verde" /> Tranquilo</span>
-        <span><i className="lg naranja" /> Con ritmo</span>
-        <span><i className="lg rojo" /> Intenso</span>
-      </div>
-      </>
+      {mode === 'semana' && (
+        <>
+          <header className="cal-head">
+            <button className="icon-btn" onClick={() => setWeek(addDays(week, -7))} aria-label="Semana anterior">
+              ‹
+            </button>
+            <h1 className="cap week-title">
+              {fmtShort(week).replace(/^\S+ /, '')} – {fmtShort(addDays(week, 6)).replace(/^\S+ /, '')}
+            </h1>
+            <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Semana siguiente">
+              ›
+            </button>
+          </header>
+          <div className="card wg-card">
+            <WeekGrid
+              state={state}
+              week={week}
+              today={today}
+              onTap={onTap}
+              onDay={(d) => {
+                setSelected(d);
+                setMode('dia');
+              }}
+            />
+          </div>
+          <ColorLegend />
+          <p className="muted small center">Toca un día para verlo entero.</p>
+        </>
       )}
 
-      <section className="card day-detail">
-        <p className="eyebrow cap">{fmtLong(selected)}</p>
-        <p className={`level-chip ${sel.level}`}>
-          {LEVEL_TEXT[sel.level]} · {fmtDuration(sel.planned)} de {fmtDuration(sel.capacity)} disponibles · energía {energyFor(state, selected)}%
-        </p>
-        {tipsFor(state, selected, today).slice(0, 1).map((t) => (
-          <p key={t.text} className="tip-inline">
-            {t.icon} {t.text}
-          </p>
-        ))}
-        {selSessions.length === 0 && <p className="muted">Nada planeado. Espacio para respirar</p>}
-        {selected >= today && (
-          <button className="add-day" onClick={() => onAddDay(selected)}>
-            <Icon name="plus" size={18} /> Añadir algo {selected === today ? 'hoy' : `el ${fmtShort(selected).toLowerCase()}`}
-          </button>
-        )}
-        <DayAgenda
-          state={state}
-          date={selected}
-          now={selected === today ? nowMinutes() : undefined}
-          onTap={onTap}
-          onToggle={(s) => (s.status === 'done' ? onUndo(s) : selected <= today ? onComplete(s) : onTap(s))}
-          onTapTime={(m) => onTapTime(selected, m)}
-          onTapGap={selected >= today ? (g) => onTapGap(selected, g) : undefined}
-          onDrop={selected >= today ? onDrop : undefined}
-          onTapBlock={(b, m) => onTapBlock(selected, b, m)}
-        />
-      </section>
+      {mode === 'dia' && (
+        <>
+          <header className="cal-head">
+            <button className="icon-btn" onClick={() => setSelected(addDays(selected, -1))} aria-label="Día anterior">
+              ‹
+            </button>
+            <h1 className="cap week-title">{selected === today ? 'Hoy' : fmtShort(selected)}</h1>
+            <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label="Día siguiente">
+              ›
+            </button>
+          </header>
+          {detail}
+        </>
+      )}
+
+      {mode === 'tiras' && (
+        <>
+          <WeekView state={state} week={week} setWeek={setWeek} today={today} selected={selected} onSelect={setSelected} />
+          {detail}
+        </>
+      )}
+
+      {mode === 'mes' && (
+        <>
+          <header className="cal-head">
+            <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mes anterior">
+              ‹
+            </button>
+            <h1 className="cap">{fmtMonth(month)}</h1>
+            <button className="icon-btn" onClick={() => shift(1)} aria-label="Mes siguiente">
+              ›
+            </button>
+          </header>
+          <div className="cal-grid">
+            {WEEK.map((w) => (
+              <div key={w} className="cal-wd">
+                {w}
+              </div>
+            ))}
+            {visible.map((d) => {
+              const inMonth = monthKey(d) === month;
+              const load = dayLoad(state, d);
+              const cats = [...new Set(sessionsOn(state.sessions, d).map((s) => taskCat.get(s.taskId)))].slice(0, 4);
+              return (
+                <button
+                  key={d}
+                  className={`cal-day ${load.level} ${inMonth ? '' : 'out'} ${d === today ? 'today' : ''} ${d === selected ? 'sel' : ''} ${d < today ? 'past' : ''}`}
+                  onClick={() => setSelected(d)}
+                  aria-label={`${fmtLong(d)}: ${LEVEL_TEXT[load.level]}`}
+                >
+                  <span className="num">{Number(d.slice(8))}</span>
+                  <span className="dots">{cats.map((c) => c && <i key={c} style={{ background: catById(c).color }} />)}</span>
+                </button>
+              );
+            })}
+          </div>
+          {detail}
+        </>
+      )}
     </div>
   );
 }

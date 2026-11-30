@@ -9,9 +9,9 @@ interface TourStep {
 }
 
 const STEPS: TourStep[] = [
-  { target: 'hero', icon: 'check', title: 'Lo que toca ahora', text: 'Aquí ves lo siguiente que tienes. Cuando lo hagas, pulsa «Hecho».' },
-  { target: 'anadir', icon: 'plus', title: 'Añadir', text: 'Escribe lo que sea, como lo dirías: «Cena con Ana el sábado a las 9». Yo lo coloco.' },
-  { target: 'tabs', icon: 'person', title: 'Tu progreso', text: 'En «Tú» ves tu bonsái, que crece con cada cosa que haces.' },
+  { target: 'hero', icon: 'check', title: 'Lo que toca ahora', text: 'Lo siguiente que te toca. Cuando lo hagas, dale a «Hecho» y tu bonsái lo celebra.' },
+  { target: 'anadir', icon: 'plus', title: 'Añadir tarea', text: 'Escribe lo que sea, como lo dirías: «Cena con Ana el sábado a las 9». Yo lo coloco.' },
+  { target: 'tabs', icon: 'calendar', title: 'Todo lo demás', text: 'Tu semana entera, tus proyectos con su semáforo, tu bonsái y los ajustes. Aquí abajo.' },
 ];
 
 /** Recorrido opcional por lo básico: 5 pasos con foco en cada zona */
@@ -57,8 +57,8 @@ export function Tour({ onClose }: { onClose: () => void }) {
           <span className="tour-ico big">
             <Icon name="spark" size={30} />
           </span>
-          <p className="h3">¿Te enseño cómo funciona?</p>
-          <p className="muted small">Son 3 pasos, menos de 30 segundos.</p>
+          <p className="h3">¿Te hago un tour exprés?</p>
+          <p className="muted small">3 pasos. Menos de lo que tardas en hacerte un café.</p>
           <div className="tour-actions">
             <button className="btn ghost" onClick={onClose}>
               Ahora no

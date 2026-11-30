@@ -483,6 +483,7 @@ export interface NewTaskInput {
   notes?: string;
   steps?: Task['steps'];
   isProject?: boolean;
+  role?: Task['role'];
 }
 
 /** color libre para un proyecto o afición nuevos */
@@ -516,6 +517,7 @@ export function addTask(state: AppState, input: NewTaskInput, ctx: Ctx): Result 
     steps: input.steps?.length ? input.steps : undefined,
     color: pickColor(state, input.category),
     isProject: input.kind === 'flexible' ? input.isProject : undefined,
+    role: input.role,
     createdAt: ctx.today,
   };
   let s: AppState = { ...state, tasks: [...state.tasks, task] };

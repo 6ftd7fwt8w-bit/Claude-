@@ -20,7 +20,13 @@ export function SettingsView({
   ask,
   palette,
   onPalette,
+  page,
+  extra,
 }: {
+  /** como pestaña (sin hoja flotante) */
+  page?: boolean;
+  /** bloque extra arriba (perfil, valores…) */
+  extra?: React.ReactNode;
   palette?: PaletteId;
   onPalette: (id: PaletteId) => void;
   profile: Profile;
@@ -41,7 +47,8 @@ export function SettingsView({
     file.text().then(cb);
   };
   return (
-    <Sheet title="Tu rutina" onClose={onClose}>
+    <Wrap page={page} onClose={onClose}>
+      {extra}
       <div className="field">
         <span>Estilo de color</span>
         <PalettePicker value={palette} onChange={onPalette} />
@@ -116,6 +123,24 @@ export function SettingsView({
           Borrar todos mis datos
         </button>
       </div>
-    </Sheet>
+    </Wrap>
+  );
+}
+
+function Wrap({ page, onClose, children }: { page?: boolean; onClose: () => void; children: React.ReactNode }) {
+  if (!page)
+    return (
+      <Sheet title="Tu rutina" onClose={onClose}>
+        {children}
+      </Sheet>
+    );
+  return (
+    <div className="view settings-page">
+      <header>
+        <p className="eyebrow">Tu rutina y tus cosas</p>
+        <h1>Ajustes</h1>
+      </header>
+      <div className="card">{children}</div>
+    </div>
   );
 }

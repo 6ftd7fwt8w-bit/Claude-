@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
-import { catById, taskColor } from '../types';
+import { catById } from '../types';
+import { colorOf } from '../lib/kinds';
+import { todayKey } from '../lib/time';
 import { sessionsOn, type Interval } from '../lib/scheduler';
 import type { CoachRuleId } from '../lib/coach';
 import { fmtDuration, minToHm } from '../lib/time';
@@ -127,7 +129,7 @@ export function DayTimeline({
         const t = tasks.get(s.taskId);
         const c = catById(t?.category ?? 'bienestar');
         const done = s.status === 'done';
-        const color = taskColor(t);
+        const color = colorOf(state, t, todayKey());
         const combo = links?.get(s.id);
         return (
           <div key={s.id} className="tl-group">
@@ -139,7 +141,7 @@ export function DayTimeline({
                 </span>
               </div>
             )}
-            <div className={`tl-row tl-session ${done ? 'done' : ''}`} style={{ '--c': color } as CSSProperties}>
+            <div className={`tl-row tl-session ${done ? 'done' : ''} ${t?.role === 'obligacion' ? 'rock' : ''}`} style={{ '--c': color } as CSSProperties}>
               <span className="tl-time">{minToHm(s.start)}</span>
               <button className="tl-cap" style={{ height: capsule(s.duration) }} onClick={() => onTap(s)} aria-label={`Abrir ${t?.title ?? ''}`}>
                 <CatIcon cat={c.id} title={t?.title} color={color} size={32} />

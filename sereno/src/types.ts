@@ -118,6 +118,10 @@ export interface Task {
   externalId?: string;
   /** creada por el coach (no aparece como tarea suelta) */
   coach?: boolean;
+  /** obligación inamovible (roca), aspiración (proyectos y retos) o banalidad (lo que te gusta sin más) */
+  role?: 'obligacion' | 'aspiracion' | 'banalidad';
+  /** veces que se ha aplazado (sube su urgencia) */
+  postponed?: number;
 }
 
 export type SessionStatus = 'planned' | 'done';

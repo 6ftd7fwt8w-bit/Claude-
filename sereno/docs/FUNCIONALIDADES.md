@@ -347,6 +347,22 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | La primera actividad la añade la persona tras explicarle cómo: escribe, ve cómo lo entiendo (veces por semana, duración) y pulsa Añadir |
 | ✅ | Nada inventado al entrar: ni bloques genéricos de valores ni cosas añadidas por el coach (solo reordena lo tuyo) |
 
+## 19. Novedades v19: rocas, retos, banalidades y semáforo
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Encuesta inicial con tono de colega: «Hola, soy Sereno, tu agenda con cerebro», con el truco de rendir más (moverte antes de concentrarte) |
+| ✅ | **Rocas**: obligaciones inamovibles (trabajar, llevar a los niños, hacer la comida, cenar…) con «entre semana / findes / todos los días», días, horas y categoría automática editable |
+| ✅ | **Tu calendario de rocas** en formato semana tipo Outlook: «Estas horas son sagradas» |
+| ✅ | **Retos y proyectos**: cada día, cada semana, cada mes, hasta una fecha o sin fecha; veces, duración, entre semana o findes, horas totales y fecha de fin |
+| ✅ | **Banalidades**: lo que haces porque sí, con nota de estudios (Zawadzki 2015, Pressman 2009) |
+| ✅ | Calendario final montado y «¡Al lío!» |
+| ✅ | Pestañas: Hoy · Calendario (Día / Semana tipo Outlook / Tiras / Mes) · Proyectos · Bonsái · Ajustes |
+| ✅ | Colores por tipo: rocas en piedra rayada, retos en azul, banalidades en morado y proyectos de **verde a rojo** según la fecha y los aplazamientos |
+| ✅ | Al aplazar un proyecto: «¿Has avanzado algo?» (nada, un poquito, la mitad, casi todo). Se suma el avance, se felicita y lo que falta se recoloca |
+| ✅ | Proyectos con su % y su estado («Va bien, pero no lo dejes dormir», «Esto ya no aguanta más aplazamientos») |
+| ✅ | Botón **Añadir tarea** y frases con gracia |
+
 ---
 
 ## Hoja de ruta técnica

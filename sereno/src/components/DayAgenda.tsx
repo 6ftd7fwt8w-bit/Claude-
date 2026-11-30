@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import type { AppState, Session } from '../types';
-import { catById, taskColor } from '../types';
+import { catById } from '../types';
+import { colorOf } from '../lib/kinds';
+import { todayKey } from '../lib/time';
 import { bedAbs, bedEff, breaksFor, complement, isRemote, mealsFor, relaxStart, sessionsOn, workHours, type Interval } from '../lib/scheduler';
 import { fmtDuration, minToHm } from '../lib/time';
 import { CatIcon, Icon, type IconName } from './Icons';
@@ -222,7 +224,7 @@ export function DayAgenda({
                 transform: dragging ? `translateY(${drag!.dy}px)` : undefined,
                 left: `calc(var(--gutter) + (100% - var(--gutter)) * ${col / n})`,
                 width: `calc((100% - var(--gutter)) / ${n} - 4px)`,
-                '--cat': taskColor(t),
+                '--cat': colorOf(state, t, todayKey()),
               } as CSSProperties
             }
           >
@@ -242,7 +244,7 @@ export function DayAgenda({
             )}
             <button className="ag-main" onClick={() => onTap(s)}>
               <span className="ag-title">
-                <CatIcon cat={c.id} title={t?.title} color={taskColor(t)} size={22} /> {t?.title}
+                <CatIcon cat={c.id} title={t?.title} color={colorOf(state, t, todayKey())} size={22} /> {t?.title}
                 {s.note && <span className="ag-note-dot" title={s.note}> ✎</span>}
               </span>
               <span className="ag-time">

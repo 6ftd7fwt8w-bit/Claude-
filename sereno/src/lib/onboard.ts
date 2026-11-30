@@ -1,0 +1,54 @@
+/** Monta la semana inicial con lo que la persona cuenta en la encuesta (rocas, retos y banalidades). */
+import type { AppState, CategoryId, Profile } from '../types';
+import { emptyState } from '../types';
+import { addTask, type Ctx, type NewTaskInput } from './scheduler';
+
+export interface Duty {
+  title: string;
+  days: number[];
+  start: number;
+  end: number;
+  category: CategoryId;
+}
+
+export const isWorkDuty = (t: string) => /trabaj|oficina|clases|estudi|universidad|instituto/i.test(t);
+
+/** Perfil con las rocas que son horario (trabajo) y sin comidas duplicadas */
+export function profileWithDuties(p: Profile, duties: Duty[]): Profile {
+  const work = duties.find((d) => isWorkDuty(d.title));
+  const eatsLunch = duties.some((d) => /comer|comida|almorz/i.test(d.title));
+  const eatsDinner = duties.some((d) => /\bcena|cenar/i.test(d.title));
+  return {
+    ...p,
+    works: !!work,
+    ...(work ? { workDays: work.days, workStart: work.start, workEnd: work.end } : {}),
+    commute: 0,
+    lunchDuration: eatsLunch ? 0 : p.lunchDuration,
+    dinnerDuration: eatsDinner ? 0 : p.dinnerDuration,
+  };
+}
+
+export function dutyTasks(duties: Duty[]): NewTaskInput[] {
+  const work = duties.find((d) => isWorkDuty(d.title));
+  return duties
+    .filter((d) => d !== work)
+    .map((d) => ({
+      title: d.title,
+      category: d.category,
+      kind: 'habito',
+      totalMinutes: Math.max(10, d.end - d.start),
+      timesPerWeek: d.days.length,
+      days: d.days,
+      fixedStart: d.start,
+      routine: true,
+      role: 'obligacion',
+    }));
+}
+
+/** Coloca todo: primero las rocas, luego lo recurrente y por último los proyectos en los huecos */
+export function buildPlan(base: AppState | null, p: Profile, tasks: NewTaskInput[], ctx: Ctx): AppState {
+  let st: AppState = { ...(base ?? emptyState()), profile: { ...p, createdAt: ctx.today }, lastOpen: ctx.today };
+  const order = (t: NewTaskInput) => (t.role === 'obligacion' ? 0 : t.kind === 'habito' ? 1 : 2);
+  for (const t of [...tasks].sort((a, b) => order(a) - order(b))) st = addTask(st, t, ctx).state;
+  return st;
+}

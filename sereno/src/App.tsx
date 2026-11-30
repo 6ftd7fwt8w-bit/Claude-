@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { currentCtx, hydrate, useStore, type Action } from './store';
-import type { AppState, Profile, Session, Task } from './types';
+import type { AppState, Session, Task } from './types';
 import {
   addRechargeBefore,
   addTask,
@@ -18,7 +18,6 @@ import {
   editTask,
   importEvents,
   moveSession,
-  postponeSession,
   pullForward,
   replanAll,
   rollover,
@@ -46,7 +45,8 @@ import {
 import { recurringToTask } from './components/Onboarding';
 import { ProfileQuiz } from './components/ProfileQuiz';
 import { SimpleAdd } from './components/SimpleAdd';
-import { YouView, type YouSub } from './components/YouView';
+import type { YouSub } from './components/YouView';
+import { ProjectsView } from './components/ProjectsView';
 import { Welcome } from './components/Welcome';
 import type { QuizPlan } from './lib/quiz';
 import { Tour } from './components/Tour';
@@ -68,15 +68,18 @@ import { BonsaiView } from './components/BonsaiView';
 import { SettingsView } from './components/SettingsView';
 import { AddTask, type AddPreset } from './components/AddTask';
 import { MoveSheet } from './components/MoveSheet';
-import { Breathe, Celebration, Confirm, Toast } from './components/ui';
+import { Breathe, Celebration, Confirm, Sheet, Toast } from './components/ui';
+import { postponeWithProgress } from './lib/kinds';
 
-type Tab = 'hoy' | 'calendario' | 'tu';
+type Tab = 'hoy' | 'calendario' | 'proyectos' | 'bonsai' | 'ajustes';
 type Modal = null | 'add' | 'capture' | 'energy' | 'breathe' | 'settings' | 'mind';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'calendario', label: 'Calendario' },
-  { id: 'tu', label: 'Tú' },
+  { id: 'proyectos', label: 'Proyectos' },
+  { id: 'bonsai', label: 'Bonsái' },
+  { id: 'ajustes', label: 'Ajustes' },
 ];
 
 export default function App() {
@@ -95,6 +98,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ text?: string; date?: string }>({});
   const [quiz, setQuiz] = useState(false);
+  const [progressAsk, setProgressAsk] = useState<Session | null>(null);
   const [sub, setSub] = useState<YouSub | null>(null);
   const [celebration, setCelebration] = useState<{ text: string; sub?: string } | null>(null);
   const [question, setQuestion] = useState<{ text: string; yes: string; onYes: () => void } | null>(null);
@@ -153,10 +157,7 @@ export default function App() {
     if (a === 'breathe') setModal('breathe');
     if (a === 'energy') setModal('energy');
     if (a === 'today') setTab('hoy');
-    if (a === 'bonsai') {
-      setTab('tu');
-      setSub('bonsai');
-    }
+    if (a === 'bonsai') setTab('bonsai');
   }, []);
 
   // nuevo día / volver a la app: recolocar lo pendiente, aplicar lo hecho desde el widget, energía
@@ -224,15 +225,8 @@ export default function App() {
   if (!state.profile) {
     return (
       <Welcome
-        onDone={(p: Profile, tasks: NewTaskInput[]) => {
-          const t = todayKey();
-          act((s, ctx) => {
-            let st: AppState = { ...s, profile: { ...p, createdAt: t }, lastOpen: t };
-            // primero lo fijo (obligaciones y hábitos), después los proyectos en los huecos que queden
-            for (const task of tasks.filter((x) => x.kind !== 'flexible')) st = addTask(st, task, ctx).state;
-            for (const task of tasks.filter((x) => x.kind === 'flexible')) st = addTask(st, task, ctx).state;
-            return st;
-          });
+        onDone={(st) => {
+          replace(st);
           window.scrollTo({ top: 0 });
         }}
       />
@@ -265,7 +259,11 @@ export default function App() {
     setCelebration({ text: big ? msg! : randomDonePhrase(), sub: big ? undefined : msg });
   };
   const undo = (s: Session) => act((st) => uncompleteSession(st, s.id));
-  const postpone = (s: Session) => say(act((st, ctx) => postponeSession(st, s.id, ctx)));
+  const postpone = (s: Session) => {
+    const t = state.tasks.find((x) => x.id === s.taskId);
+    if (t?.kind === 'flexible') setProgressAsk(s);
+    else say(act((st, ctx) => postponeWithProgress(st, s.id, 0, ctx)));
+  };
   const archive = (t: Task) => {
     ask(`¿Eliminar «${t.title}»? Lo que ya hiciste se queda en tu bonsái.`, 'Sí, eliminar', () => {
       act((st) => archiveTask(st, t.id));
@@ -350,7 +348,7 @@ export default function App() {
             onTapTime={(min) => setAddAt({ date: today, start: min })}
             onTapGap={(gap) => setGapAt({ date: today, gap })}
             onTapBlock={(block, minute) => setBlockAt({ date: today, block, minute })}
-            onSettings={() => setModal('settings')}
+            onSettings={() => setTab('ajustes')}
             onPalette={setPalette}
             onCapture={(text) => {
               setCapture({ text });
@@ -384,13 +382,25 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'tu' && !sub && <YouView state={state} today={today} onOpen={(x) => (setSub(x), window.scrollTo({ top: 0 }))} onQuiz={() => setQuiz(true)} />}
-        {tab === 'tu' && sub && (
+        {tab === 'proyectos' && (
+          <ProjectsView
+            state={state}
+            today={today}
+            onOpen={(t) => setOpenedId(t.id)}
+            onEdit={(t) => {
+              setEditing(t);
+              setModal('add');
+            }}
+            onAdd={() => openAction('add')}
+          />
+        )}
+        {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} />}
+        {tab === 'ajustes' && sub === 'valores' && (
           <button className="back-btn" onClick={() => setSub(null)}>
-            ‹ Tú
+            ‹ Ajustes
           </button>
         )}
-        {tab === 'tu' && sub === 'objetivos' && (
+        {false && (
           <GoalsView
             state={state}
             today={today}
@@ -418,7 +428,7 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'tu' && sub === 'valores' && (
+        {tab === 'ajustes' && sub === 'valores' && (
           <ValuesView
             state={state}
             today={today}
@@ -434,12 +444,11 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'tu' && sub === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} />}
       </main>
 
       <button className="fab extended" data-tour="anadir" aria-label="Añadir" onClick={() => openAction('add')}>
         <Icon name="plus" size={24} />
-        <span>Añadir</span>
+        <span>Añadir tarea</span>
       </button>
 
       <nav className="tabbar" data-tour="tabs">
@@ -453,7 +462,7 @@ export default function App() {
               window.scrollTo({ top: 0 });
             }}
           >
-            <span className="tab-icon">{t.id === 'tu' ? <Icon name="person" size={24} /> : <TabIcon name={t.id} />}</span>
+            <span className="tab-icon">{t.id === 'ajustes' ? <Icon name="gear" size={24} /> : <TabIcon name={t.id === 'proyectos' ? 'objetivos' : t.id} />}</span>
             <span>{t.label}</span>
           </button>
         ))}
@@ -583,7 +592,7 @@ export default function App() {
           }}
           onOpenRoutine={() => {
             setBlockAt(null);
-            setModal('settings');
+            setTab('ajustes');
           }}
         />
       )}
@@ -656,13 +665,70 @@ export default function App() {
         />
       )}
       {modal === 'breathe' && <Breathe onClose={() => setModal(null)} />}
+      {progressAsk && (
+        <Sheet title="¿Has avanzado algo?" onClose={() => setProgressAsk(null)}>
+          <p className="muted">Lo que hayas hecho cuenta, aunque sea poco. Lo que falte lo recoloco otro día.</p>
+          <div className="progress-ask">
+            {(
+              [
+                [0, 'Nada, hoy no ha podido ser'],
+                [0.25, 'Un poquito'],
+                [0.5, 'La mitad'],
+                [0.75, 'Casi todo'],
+              ] as [number, string][]
+            ).map(([f, l]) => (
+              <button
+                key={l}
+                className={`quiz-option ${f ? 'with-bar' : ''}`}
+                onClick={() => {
+                  const id = progressAsk.id;
+                  setProgressAsk(null);
+                  say(act((st, ctx) => postponeWithProgress(st, id, f, ctx)));
+                }}
+              >
+                {l}
+                {f > 0 && (
+                  <span className="pa-bar">
+                    <span style={{ width: `${f * 100}%` }} />
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
       {quiz && <ProfileQuiz name={state.profile.name} onDone={finishQuiz} onClose={() => setQuiz(false)} />}
       {!state.seenTour && !quiz && modal === null && tab === 'hoy' && !celebration && <Tour onClose={() => rawAct((s) => ({ ...s, seenTour: true }))} />}
       {modal === 'mind' && (
         <MindSheet state={state} today={today} onClose={() => setModal(null)} onRecharge={(id) => say(act((st, ctx) => addRechargeBefore(st, id, ctx)))} />
       )}
-      {modal === 'settings' && (
+      {tab === 'ajustes' && !sub && (
         <SettingsView
+          page
+          extra={
+            <div className="settings-extra">
+              <button className="you-persona" onClick={() => setQuiz(true)}>
+                <span className="persona-mini-icon">
+                  <Icon name="spark" size={20} />
+                </span>
+                <span className="grow">
+                  <strong>{state.persona ? state.persona.name : 'Descubre tu perfil'}</strong>
+                  <small>{state.persona ? 'Tu perfil · toca para repetir el test' : '6 preguntas y ajusto tu plan a ti'}</small>
+                </span>
+                <span className="qi-go">›</span>
+              </button>
+              <button className="you-persona" onClick={() => (setSub('valores'), window.scrollTo({ top: 0 }))}>
+                <span className="persona-mini-icon">
+                  <Icon name="balance" size={20} />
+                </span>
+                <span className="grow">
+                  <strong>Lo que te importa</strong>
+                  <small>Cuánto tiempo das a cada parte de tu vida</small>
+                </span>
+                <span className="qi-go">›</span>
+              </button>
+            </div>
+          }
           palette={state.palette}
           onPalette={setPalette}
           profile={state.profile}
