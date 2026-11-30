@@ -54,7 +54,7 @@ export function TimeInput({ label, value, onChange, from, nextDay }: { label: st
  * (horas y minutos) que giras con el dedo. Las horas dan la vuelta (23 → 00 → 01),
  * así acostarse a la 01:00 está a un gesto.
  */
-export function TimeSelect({ value, onChange, label, from = 0, nextDay }: { value: number; onChange: (m: number) => void; label: string; from?: number; nextDay?: string }) {
+export function TimeSelect({ value, onChange, label, from = 0, nextDay, placeholder }: { value: number; onChange: (m: number) => void; label: string; from?: number; nextDay?: string; placeholder?: string }) {
   const [open, setOpen] = useState(false);
   const late = from > 0 && value < from && value < 8 * 60 && nextDay;
   return (
@@ -69,8 +69,8 @@ export function TimeSelect({ value, onChange, label, from = 0, nextDay }: { valu
           setOpen(true);
         }}
       >
-        {minToHm(value)}
-        {late && <small className="ts-late"> {nextDay}</small>}
+        {placeholder ?? minToHm(value)}
+        {!placeholder && late && <small className="ts-late"> {nextDay}</small>}
       </button>
       {open &&
         createPortal(
@@ -80,7 +80,7 @@ export function TimeSelect({ value, onChange, label, from = 0, nextDay }: { valu
             onClose={() => setOpen(false)}
             onPick={(m) => {
               setOpen(false);
-              if (m !== value) onChange(m);
+              if (m !== value || placeholder) onChange(m);
             }}
           />,
           document.body,
@@ -375,6 +375,50 @@ export function daysFrom(days?: number[], dayType?: string): number[] {
   return [];
 }
 
+/** Franja preferida: mañanas, tardes, me da igual o «de tal a tal hora» */
+export type Pref = 'cualquiera' | 'manana' | 'tarde' | 'franja';
+export function PrefPicker({ pref, from, to, onChange }: { pref: Pref; from: number; to: number; onChange: (v: { pref: Pref; from: number; to: number }) => void }) {
+  return (
+    <div className="pref-picker">
+      <div className="chips">
+        {(
+          [
+            ['cualquiera', 'Me da igual'],
+            ['manana', 'Mañanas'],
+            ['tarde', 'Tardes'],
+            ['franja', 'De … a …'],
+          ] as [Pref, string][]
+        ).map(([v, l]) => (
+          <button key={v} type="button" className={`chip ${pref === v ? 'on' : ''}`} onClick={() => onChange({ pref: v, from, to })}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {pref === 'franja' && (
+        <div className="pref-range">
+          de <TimeSelect value={from} onChange={(m) => onChange({ pref, from: m, to })} label="Desde" />
+          a <TimeSelect value={to} onChange={(m) => onChange({ pref, from, to: m })} label="Hasta" />
+        </div>
+      )}
+    </div>
+  );
+}
+export function prefToTask(pref: Pref, from: number, to: number): { timeOfDay?: 'manana' | 'tarde'; after?: number; before?: number } {
+  if (pref === 'manana' || pref === 'tarde') return { timeOfDay: pref };
+  if (pref === 'franja') return { after: from, before: to > from ? to : undefined };
+  return {};
+}
+
+/** Días posibles: en cuáles PUEDE caer (no tiene por qué ser en todos) */
+export function PossibleDays({ value, onChange, hint = 'Marca los días que te vienen bien. No tiene por qué caer en todos.' }: { value: number[]; onChange: (v: number[]) => void; hint?: string }) {
+  return (
+    <div className="possible-days">
+      <DayPicker value={value} onChange={onChange} />
+      <small className="days-hint">{hint}</small>
+    </div>
+  );
+}
+
 export function DayPicker({ value, options = DAY_VALUES, onChange }: { value: number[]; options?: number[]; onChange: (v: number[]) => void }) {
   return (
     <div className="chips days">
@@ -394,54 +438,106 @@ export function DayPicker({ value, options = DAY_VALUES, onChange }: { value: nu
 }
 
 
-const DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180];
 
 /** Duración con chips y, si no está, un número a mano (en minutos) */
-export function DurationPicker({ value, onChange, options = DURATIONS }: { value: number; onChange: (v: number) => void; options?: number[] }) {
-  const custom = !options.includes(value);
-  const [other, setOther] = useState(custom);
-  const fmt = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} h`);
+/** Duración con ruedas (horas y minutos), como la alarma del iPhone. Las `options` ya no hacen falta. */
+export function DurationPicker({ value, onChange }: { value: number; onChange: (v: number) => void; options?: number[] }) {
+  return <DurationSelect value={value} onChange={onChange} label="Duración" />;
+}
+
+export function fmtDur(m: number): string {
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+
+/**
+ * Tiempo con ruedas: horas y minutos (de 5 en 5). Con `hoursOnly`, solo horas (para totales de proyectos).
+ */
+export function DurationSelect({
+  value,
+  onChange,
+  label,
+  maxHours = 12,
+  hoursOnly,
+  className = '',
+}: {
+  value: number;
+  onChange: (m: number) => void;
+  label: string;
+  maxHours?: number;
+  hoursOnly?: boolean;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="duration-picker">
-      <div className="chips">
-        {options.map((o) => (
-          <button key={o} type="button" className={`chip ${!other && o === value ? 'on' : ''}`} onClick={() => { setOther(false); onChange(o); }}>
-            {fmt(o)}
+    <>
+      <button
+        type="button"
+        className={`dur-select ${className}`}
+        aria-label={`${label}: ${fmtDur(value)}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <Icon name="clock" size={15} /> {hoursOnly ? `${Math.round(value / 60)} h` : fmtDur(value)}
+      </button>
+      {open &&
+        createPortal(
+          <DurationWheels
+            title={label}
+            value={value}
+            maxHours={maxHours}
+            hoursOnly={hoursOnly}
+            onClose={() => setOpen(false)}
+            onPick={(m) => {
+              setOpen(false);
+              if (m !== value) onChange(m);
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  );
+}
+
+function DurationWheels({ title, value, maxHours, hoursOnly, onPick, onClose }: { title: string; value: number; maxHours: number; hoursOnly?: boolean; onPick: (m: number) => void; onClose: () => void }) {
+  const hours = Array.from({ length: maxHours + 1 }, (_, i) => i);
+  const [h, setH] = useState(Math.min(maxHours, Math.floor(value / 60)));
+  const [m, setM] = useState(hoursOnly ? 0 : Math.min(55, Math.round((value % 60) / 5) * 5));
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  const total = h * 60 + m;
+  return (
+    <div className="wheel-overlay" onClick={(e) => (e.stopPropagation(), onClose())} role="dialog" aria-label={title}>
+      <div className="wheel-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="wheel-head">
+          <button type="button" className="wheel-cancel" onClick={onClose}>
+            Cancelar
           </button>
-        ))}
-        <button type="button" className={`chip ${other ? 'on' : ''}`} onClick={() => setOther(true)}>
-          Otro
-        </button>
-      </div>
-      {other && (
-        <div className="other-min">
-          <label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={9999}
-              aria-label="Horas"
-              value={Math.floor(value / 60)}
-              onChange={(e) => onChange(Math.max(5, (Number(e.target.value) || 0) * 60 + (value % 60)))}
-            />
-            <span>h</span>
-          </label>
-          <label>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={59}
-              step={5}
-              aria-label="Minutos"
-              value={value % 60}
-              onChange={(e) => onChange(Math.max(5, Math.floor(value / 60) * 60 + Math.min(59, Number(e.target.value) || 0)))}
-            />
-            <span>min</span>
-          </label>
+          <strong>{title}</strong>
+          <button type="button" className="wheel-ok" disabled={total < 5} onClick={() => onPick(Math.max(hoursOnly ? 60 : 5, total))}>
+            Listo
+          </button>
         </div>
-      )}
+        <div className="wheels">
+          <span className="wheel-band" aria-hidden="true" />
+          <Wheel items={hours} value={h} onChange={setH} label="Horas" />
+          <span className="wheel-unit">h</span>
+          {!hoursOnly && (
+            <>
+              <Wheel items={MINUTES} value={m} onChange={setM} loop label="Minutos" />
+              <span className="wheel-unit">min</span>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

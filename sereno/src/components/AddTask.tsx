@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { CategoryId, DayType, Task, TaskKind, TimeOfDay } from '../types';
+import type { CategoryId, DayType, Task, TaskKind } from '../types';
 import { catById } from '../types';
 import type { NewTaskInput, TaskPatch } from '../lib/scheduler';
 import { parseQuick } from '../lib/parse';
-import { TIME_OF_DAY_LABEL } from '../lib/suggestions';
 import { addDays, fmtDuration, fmtShort, minToHm, todayKey } from '../lib/time';
-import { CategoryPicker, DayPicker, daysFrom, DurationPicker, NumberChips, Sheet, TimeMode, TimeSelect } from './ui';
+import { CategoryPicker, DayPicker, daysFrom, DurationPicker, NumberChips, PossibleDays, PrefPicker, Sheet, TimeSelect, prefToTask, type Pref } from './ui';
 import { FreqTabs, type Freq } from './RecurringEditor';
 
 type Mode = TaskKind | 'cotidiana';
@@ -45,11 +44,17 @@ export function AddTask({
   const [mode, setMode] = useState<Mode>(e?.routine ? 'cotidiana' : (e?.kind ?? preset?.kind ?? 'flexible'));
   const kind: TaskKind = mode === 'cotidiana' ? 'habito' : mode;
   const setKind = (k: TaskKind) => setMode((m) => (m === 'cotidiana' && k === 'habito' ? m : k));
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(e?.timeOfDay ?? 'cualquiera');
   const icon = e?.icon;
   const [days, setDays] = useState<number[]>(e?.days ?? []);
   const [fixed, setFixed] = useState<number | undefined>(e?.fixedStart);
-  const [after, setAfter] = useState<number | undefined>(e?.after);
+  const [pref, setPref] = useState<{ pref: Pref; from: number; to: number }>(() =>
+    e?.timeOfDay === 'manana' || e?.timeOfDay === 'tarde'
+      ? { pref: e.timeOfDay, from: 17 * 60, to: 20 * 60 }
+      : e?.after != null
+        ? { pref: 'franja', from: e.after, to: e.before ?? 22 * 60 }
+        : { pref: 'cualquiera', from: 17 * 60, to: 20 * 60 },
+  );
+  const when = prefToTask(pref.pref, pref.from, pref.to);
   const [dayType] = useState<DayType>(e?.dayType ?? 'any');
   const [flexDays, setFlexDays] = useState<number[]>(e?.kind === 'flexible' ? daysFrom(e.days, e.dayType) : []);
   const flexAllowed = flexDays.length && flexDays.length < 7 ? flexDays : null;
@@ -120,11 +125,12 @@ export function AddTask({
         date,
         start,
         timesPerWeek: byDays && days.length ? days.length : times,
-        timeOfDay,
+        timeOfDay: fixed == null ? (when.timeOfDay ?? 'cualquiera') : 'cualquiera',
         days: kind === 'habito' ? (byDays && days.length ? days : null) : kind === 'flexible' ? flexAllowed : undefined,
         timesPerMonth: kind === 'habito' ? (freq === 'mes' ? perMonth : null) : undefined,
         fixedStart: kind !== 'evento' ? (fixed ?? null) : undefined,
-        after: kind !== 'evento' ? (after ?? null) : undefined,
+        after: kind !== 'evento' ? (fixed == null ? (when.after ?? null) : null) : undefined,
+        before: kind !== 'evento' ? (fixed == null ? (when.before ?? null) : null) : undefined,
         dayType: kind === 'flexible' ? 'any' : dayType,
         notes,
       });
@@ -143,11 +149,12 @@ export function AddTask({
       days: kind === 'flexible' ? (flexAllowed ?? undefined) : byDays && days.length ? days : undefined,
       timesPerMonth: freq === 'mes' ? perMonth : undefined,
       fixedStart: kind !== 'evento' ? fixed : undefined,
-      after: kind !== 'evento' ? after : undefined,
+      after: kind !== 'evento' && fixed == null ? when.after : undefined,
+      before: kind !== 'evento' && fixed == null ? when.before : undefined,
       dayType: kind === 'flexible' ? 'any' : dayType,
       notes,
       routine: mode === 'cotidiana',
-      timeOfDay,
+      timeOfDay: fixed == null ? when.timeOfDay : undefined,
       icon: mode === 'cotidiana' ? icon : undefined,
     });
   };
@@ -261,16 +268,6 @@ export function AddTask({
             <DurationPicker value={total} onChange={setTotal} />
             {total <= 20 && <small className="muted">Cabe en tus pausas del trabajo ◔</small>}
           </div>
-          <div className="field">
-            <span>¿Cuándo te va mejor?</span>
-            <div className="chips">
-              {(Object.keys(TIME_OF_DAY_LABEL) as TimeOfDay[]).map((t) => (
-                <button key={t} type="button" className={`chip ${timeOfDay === t ? 'on' : ''}`} onClick={() => setTimeOfDay(t)}>
-                  {TIME_OF_DAY_LABEL[t]}
-                </button>
-              ))}
-            </div>
-          </div>
         </>
       )}
 
@@ -278,19 +275,25 @@ export function AddTask({
         <>
           <div className="field">
             <span>¿A qué hora?</span>
-            <TimeMode
-              fixed={fixed}
-              after={after}
-              onChange={(v) => {
-                setFixed(v.fixed);
-                setAfter(v.after);
-              }}
-            />
+            <div className="chips">
+              <button type="button" className={`chip ${fixed == null ? 'on' : ''}`} onClick={() => setFixed(undefined)}>
+                Búscame hueco
+              </button>
+              <span className={`chip time-chip ${fixed != null ? 'on' : ''}`}>
+                <TimeSelect value={fixed ?? 19 * 60} onChange={(m) => setFixed(m)} label="A qué hora" placeholder={fixed == null ? 'A una hora…' : undefined} />
+              </span>
+            </div>
           </div>
+          {fixed == null && (
+            <div className="field">
+              <span>¿Cuándo prefieres?</span>
+              <PrefPicker pref={pref.pref} from={pref.from} to={pref.to} onChange={setPref} />
+            </div>
+          )}
           {kind === 'flexible' && (
             <div className="field">
-              <span>¿Qué días? <small className="muted">(ninguno marcado = cualquiera)</small></span>
-              <DayPicker value={flexDays} onChange={setFlexDays} />
+              <span>¿Qué días puede caer?</span>
+              <PossibleDays value={flexDays} onChange={setFlexDays} hint="Los días en los que le puedes dar caña. Ninguno marcado: cualquiera." />
             </div>
           )}
         </>

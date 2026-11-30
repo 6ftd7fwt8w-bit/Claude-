@@ -9,7 +9,8 @@
  *
  * Todas las funciones son puras: reciben un AppState y devuelven uno nuevo.
  */
-import { TASK_COLORS, type AppState, type DayOverride, type DayRecord, type Profile, type Session, type Task, type TimeOfDay, type WorkBreak, type WorkHours } from '../types';
+import { areaOf } from './areaOf';
+import { TASK_COLORS, type AppState, type AreaTarget, type LifeArea, type DayOverride, type DayRecord, type Profile, type Session, type Task, type TimeOfDay, type WorkBreak, type WorkHours } from '../types';
 import { addDays, ceilTo, fmtDuration, fmtRelative, fmtTo, minToHm, monthEnd, rangeDays, weekStart, weekday } from './time';
 
 export interface Ctx {
@@ -232,12 +233,27 @@ export function findSlot(
     .map((w) => ({ start: Math.max(w.start, range.start), end: Math.min(w.end, range.end) }))
     .filter((w) => w.end > w.start);
   const ordered = preferLate ? [...windows].reverse() : windows;
+  // primero, con aire: que no quede pegada a otra tarea tuya (antes o después)
+  const mine = sessions.filter((x) => x.date === date);
+  const touches = (m: number, side: 'end' | 'start') => mine.some((x) => Math.abs((side === 'end' ? x.start + x.duration : x.start) - m) <= BUFFER + 5);
+  for (const w of ordered) {
+    const a = touches(w.start, 'end') ? COMFY_GAP : 0;
+    const b = touches(w.end, 'start') ? COMFY_GAP : 0;
+    const s = ceilTo(w.start + a, STEP);
+    if (s + duration <= w.end - b) return s;
+  }
   for (const w of ordered) {
     const s = ceilTo(w.start, STEP);
     if (s + duration <= w.end) return s;
   }
   return null;
 }
+
+/** margen cómodo entre una cosa y otra cuando hay sitio de sobra */
+const COMFY_GAP = 20;
+/** el deporte, que no sea a última hora (cuesta dormir después) */
+const SPORTY = /cinta|correr|running|gym|gimnas|deporte|entren|nadar|natación|bici|pilates|crossfit|pesas|spinning|ejercicio|abdominal|zumba|boxeo/i;
+const SPORT_LATEST = 21 * 60 + 30;
 
 export function splitChunks(total: number, size: number): number[] {
   const sz = Math.max(15, size);
@@ -322,7 +338,10 @@ export function placeChunks(
   }
   const preferLate = prefersLate(p, task);
   const baseRange = TIME_RANGES[task.timeOfDay ?? 'cualquiera'];
-  const range = task.after != null ? { start: Math.max(baseRange.start, task.after), end: baseRange.end } : baseRange;
+  const range = {
+    start: task.after != null ? Math.max(baseRange.start, task.after) : baseRange.start,
+    end: Math.min(task.before ?? baseRange.end, baseRange.end, task.before == null && SPORTY.test(task.title) ? SPORT_LATEST : 1440),
+  };
 
   for (const chunk of chunks) {
     const scored = days
@@ -420,23 +439,61 @@ export function ensureHabits(state: AppState, ctx: Ctx): AppState {
     for (const ws of [ws0, addDays(ws0, 7)]) {
       const we = addDays(ws, 6);
       const mine = s.sessions.filter((x) => x.taskId === habit.id && x.date >= ws && x.date <= we);
-      const fixedDays = habit.days?.length ? habit.days : null;
-      const target = fixedDays ? fixedDays.length : (habit.timesPerWeek ?? 1);
+      // días marcados: si hay tantas veces como días, son fijos; si hay menos, son los días en los que PUEDE caer
+      const allowedDays = habit.days?.length ? habit.days : null;
+      const target = allowedDays ? Math.min(allowedDays.length, habit.timesPerWeek ?? allowedDays.length) : (habit.timesPerWeek ?? 1);
+      const fixedDays = allowedDays && target >= allowedDays.length ? allowedDays : null;
       const need = target - mine.length;
       if (need <= 0) continue;
       const from = ws < ctx.today ? ctx.today : ws;
-      // días concretos: solo esos (y que aún no tengan su sesión); si no, cualquier día que quede
-      const daysLeft = rangeDays(from, we).filter(
-        (d) => !fixedDays || (fixedDays.includes(weekday(d)) && !mine.some((x) => x.date === d)),
-      );
+      const daysLeft = rangeDays(from, we).filter((d) => !allowedDays || (allowedDays.includes(weekday(d)) && !mine.some((x) => x.date === d)));
       // no repartimos lo que ya no da tiempo de la semana: proporcional a los días que quedan
-      const fair = fixedDays ? Math.min(need, daysLeft.length) : ws === ws0 ? Math.min(need, Math.ceil((target * daysLeft.length) / 7)) : need;
+      const pool = allowedDays ? allowedDays.length : 7;
+      const fair = fixedDays ? Math.min(need, daysLeft.length) : ws === ws0 ? Math.min(need, daysLeft.length, Math.ceil((target * daysLeft.length) / pool)) : Math.min(need, daysLeft.length);
       if (fair <= 0) continue;
-      const res = placeChunks(s, habit, Array(fair).fill(habit.totalMinutes), daysLeft, ctx, 1);
+      const room = Math.min(fair, areaRoom(s, habit, from));
+      if (room <= 0) continue;
+      const res = placeChunks(s, habit, Array(room).fill(habit.totalMinutes), daysLeft, ctx, 1);
       s = { ...s, sessions: res.sessions };
     }
   }
   return s;
+}
+
+/**
+ * Si el área de esta tarea tiene un límite al mes (p. ej. banalidades: 10 h),
+ * cuántas sesiones más caben ese mes sin pasarse.
+ */
+function areaRoom(state: AppState, task: Task, date: string): number {
+  const area = areaOf(task);
+  const lim = state.areaTargets?.[area];
+  if (!lim || lim.kind !== 'max') return Infinity;
+  const month = date.slice(0, 7);
+  const tasks = new Map(state.tasks.map((t) => [t.id, t]));
+  const used = state.sessions.filter((x) => x.date.slice(0, 7) === month && areaOf(tasks.get(x.taskId)) === area).reduce((a, x) => a + x.duration, 0);
+  return Math.max(0, Math.floor((lim.hours * 60 - used) / Math.max(5, task.totalMinutes)));
+}
+
+/** Fija (o quita) el objetivo o límite de un área y recoloca lo recurrente de esa área. */
+export function setAreaTarget(state: AppState, area: LifeArea, target: AreaTarget | null, ctx: Ctx): Result {
+  const areaTargets = { ...(state.areaTargets ?? {}) };
+  if (target) areaTargets[area] = target;
+  else delete areaTargets[area];
+  const ids = new Set(state.tasks.filter((t) => t.kind === 'habito' && areaOf(t) === area).map((t) => t.id));
+  let s: AppState = {
+    ...state,
+    areaTargets,
+    sessions: state.sessions.filter((x) => !(ids.has(x.taskId) && x.status === 'planned' && !x.pinned && x.date >= ctx.today)),
+  };
+  s = ensureHabits(s, ctx);
+  return {
+    state: s,
+    message: target
+      ? target.kind === 'max'
+        ? `Hecho: como mucho ${target.hours} h al mes. Lo recurrente de esa área ya respeta el límite.`
+        : `Objetivo guardado: al menos ${target.hours} h al mes. Te iré enseñando cómo vas.`
+      : 'Quitado. Esa área va a su aire.',
+  };
 }
 
 /** Hábitos mensuales: N veces al mes, repartidas a lo largo del mes (este y el siguiente). */
@@ -457,6 +514,7 @@ function ensureMonthly(state: AppState, habit: Task, ctx: Ctx): AppState {
     for (let i = 0; i < fair; i++) {
       const seg = days.slice(i * size, (i + 1) * size);
       if (!seg.length) break;
+      if (areaRoom(s, habit, seg[0]) <= 0) break;
       const res = placeChunks(s, habit, [habit.totalMinutes], seg, ctx, 1);
       s = { ...s, sessions: res.sessions };
     }
@@ -481,6 +539,7 @@ export interface NewTaskInput {
   timesPerMonth?: number;
   fixedStart?: number;
   after?: number;
+  before?: number;
   dayType?: Task['dayType'];
   notes?: string;
   steps?: Task['steps'];
@@ -508,12 +567,13 @@ export function addTask(state: AppState, input: NewTaskInput, ctx: Ctx): Result 
     start: input.kind === 'evento' ? input.start : undefined,
     timesPerWeek: input.kind === 'habito' ? Math.max(1, Math.min(7, input.timesPerWeek ?? 1)) : undefined,
     routine: input.kind === 'habito' && input.routine ? true : undefined,
-    timeOfDay: input.kind === 'habito' && input.timeOfDay && input.timeOfDay !== 'cualquiera' ? input.timeOfDay : undefined,
+    timeOfDay: input.kind !== 'evento' && input.timeOfDay && input.timeOfDay !== 'cualquiera' ? input.timeOfDay : undefined,
     days: input.kind !== 'evento' && input.days?.length ? [...input.days].sort() : undefined,
     timesPerMonth: input.kind === 'habito' && input.timesPerMonth && !input.days?.length ? input.timesPerMonth : undefined,
     icon: input.icon,
     fixedStart: input.kind !== 'evento' ? input.fixedStart : undefined,
     after: input.kind !== 'evento' && input.fixedStart == null ? input.after : undefined,
+    before: input.kind !== 'evento' && input.fixedStart == null ? input.before : undefined,
     dayType: input.dayType && input.dayType !== 'any' ? input.dayType : undefined,
     notes: input.notes?.trim() || undefined,
     steps: input.steps?.length ? input.steps : undefined,
@@ -851,6 +911,7 @@ export interface TaskPatch {
   fixedStart?: number | null;
   /** null = sin "a partir de" */
   after?: number | null;
+  before?: number | null;
   allowWeekend?: boolean;
   dayType?: Task['dayType'];
   notes?: string;
@@ -872,12 +933,16 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
     deadline: patch.deadline === null ? undefined : (patch.deadline ?? old.deadline),
     date: patch.date ?? old.date,
     start: patch.start ?? old.start,
-    timesPerWeek: patch.timesPerWeek ?? old.timesPerWeek,
+    // si tenía días fijos (tantas veces como días) y cambias los días, las veces siguen a los días
+    timesPerWeek:
+      patch.timesPerWeek ??
+      (patch.days?.length && old.days?.length && (old.timesPerWeek ?? old.days.length) >= old.days.length ? patch.days.length : old.timesPerWeek),
     timeOfDay: patch.timeOfDay ? (patch.timeOfDay === 'cualquiera' ? undefined : patch.timeOfDay) : old.timeOfDay,
     days: patch.days === null ? undefined : patch.days?.length ? [...patch.days].sort() : old.days,
     timesPerMonth: patch.timesPerMonth === null ? undefined : (patch.timesPerMonth ?? old.timesPerMonth),
     fixedStart: patch.fixedStart === null ? undefined : (patch.fixedStart ?? old.fixedStart),
     after: patch.after === null ? undefined : (patch.after ?? old.after),
+    before: patch.before === null ? undefined : (patch.before ?? old.before),
     allowWeekend: patch.allowWeekend ?? old.allowWeekend,
     dayType: patch.dayType ? (patch.dayType === 'any' ? undefined : patch.dayType) : old.dayType,
     notes: patch.notes !== undefined ? patch.notes.trim() || undefined : old.notes,
@@ -900,7 +965,7 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
 
   if (
     task.kind === 'habito' &&
-    (changed('timesPerWeek') || changed('timesPerMonth') || changed('totalMinutes') || changed('timeOfDay') || changed('fixedStart') || changed('after') || changed('dayType') || JSON.stringify(task.days) !== JSON.stringify(old.days))
+    (changed('timesPerWeek') || changed('timesPerMonth') || changed('totalMinutes') || changed('timeOfDay') || changed('fixedStart') || changed('after') || changed('before') || changed('dayType') || JSON.stringify(task.days) !== JSON.stringify(old.days))
   ) {
     s = {
       ...s,
@@ -912,7 +977,7 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
 
   if (
     task.kind === 'flexible' &&
-    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('dayType') || changed('allowWeekend') || JSON.stringify(task.days) !== JSON.stringify(old.days))
+    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('before') || changed('timeOfDay') || changed('dayType') || changed('allowWeekend') || JSON.stringify(task.days) !== JSON.stringify(old.days))
   ) {
     s = {
       ...s,

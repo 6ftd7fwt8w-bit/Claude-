@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
-import type { AppState, Task } from '../types';
+import type { AppState, AreaTarget, LifeArea, Task } from '../types';
+import { Harmony } from './Harmony';
 import { catById } from '../types';
 import { firstPlanned } from '../lib/scheduler';
 import { ASPIRATION_COLOR, BANAL_COLOR, URGENCY_COLOR, URGENCY_TEXT, colorOf, isProjectTask, urgencyOf, type Urgency } from '../lib/kinds';
@@ -16,7 +17,9 @@ export function ProjectsView({
   onOpen,
   onEdit,
   onAdd,
+  onTarget,
 }: {
+  onTarget: (area: LifeArea, t: AreaTarget | null) => void;
   state: AppState;
   today: string;
   onOpen: (t: Task) => void;
@@ -41,6 +44,8 @@ export function ProjectsView({
         <p className="eyebrow">Lo que te mueve</p>
         <h1>Proyectos y aficiones</h1>
       </header>
+
+      <Harmony state={state} today={today} onTarget={onTarget} />
 
       <section className="section">
         <h2 className="section-title">Tus proyectos</h2>
@@ -82,6 +87,12 @@ export function ProjectsView({
                 <small>
                   {fmtDuration(Math.round(u.pct * t.totalMinutes))} de {fmtDuration(t.totalMinutes)}
                   {t.deadline ? ` · hasta el ${fmtShort(t.deadline)}` : ' · sin fecha'}
+                </small>
+                <span className="pbar big">
+                  <span style={{ width: `${Math.round(u.pct * 100)}%` }} />
+                </span>
+                <small className="pbar-text">
+                  <b>{Math.round(u.pct * 100)} % hecho</b> · quedan {fmtDuration(Math.max(0, t.totalMinutes - Math.round(u.pct * t.totalMinutes)))}
                 </small>
                 <span className="proj-urg">
                   <i style={{ background: color }} />
@@ -167,10 +178,11 @@ function HabitTile({ t, done, color, onClick }: { t: Task; done: number; color: 
       <small>
         {fmtDuration(t.totalMinutes)} · {timesLabel(t.timesPerWeek ?? 1, t.days, t.timesPerMonth)}
       </small>
-      <span className="pips">
-        {Array.from({ length: Math.min(7, target) }, (_, i) => (
-          <span key={i} className={i < done ? 'on' : ''} />
-        ))}
+      <span className="pbar" aria-label={`${Math.min(100, Math.round((done / target) * 100))} % esta semana`}>
+        <span style={{ width: `${Math.min(100, (done / target) * 100)}%` }} />
+      </span>
+      <span className="pbar-text">
+        <b>{Math.min(100, Math.round((done / target) * 100))} %</b> · {Math.min(done, target)} de {target} esta semana
       </span>
       <span className="ht-label">{catById(t.category).label}</span>
     </button>

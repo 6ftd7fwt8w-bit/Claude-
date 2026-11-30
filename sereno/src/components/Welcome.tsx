@@ -6,7 +6,7 @@ import { buildPlan, dutyTasks, isWorkDuty, profileWithDuties, type Duty } from '
 import { addDays, fmtDuration, fmtShort, nowMinutes, todayKey, weekStart } from '../lib/time';
 import { currentCtx } from '../store';
 import { CatIcon, Icon } from './Icons';
-import { DayPicker, TimeSelect } from './ui';
+import { DayPicker, DurationSelect, PossibleDays, PrefPicker, TimeSelect, prefToTask, type Pref } from './ui';
 import { ColorLegend, WeekGrid } from './WeekGrid';
 import { DayTimeline } from './DayTimeline';
 
@@ -39,8 +39,11 @@ interface Reto {
   times: number;
   minutes: number;
   when: 'any' | 'weekdays' | 'weekends';
-  /** días concretos (0 = domingo … 6 = sábado). Vacío: los elijo yo */
+  /** días en los que PUEDE caer (0 = domingo … 6 = sábado). Vacío: cualquiera */
   days: number[];
+  pref: Pref;
+  from: number;
+  to: number;
   hours: number;
   deadline: string;
   category: CategoryId;
@@ -59,19 +62,24 @@ function retoFromText(raw: string, today: string): Reto {
     minutes: q.totalMinutes && freq !== 'fecha' && freq !== 'libre' ? q.totalMinutes : 45,
     when: 'any',
     days: [],
+    pref: 'cualquiera',
+    from: 17 * 60,
+    to: 20 * 60,
     hours: freq === 'fecha' || freq === 'libre' ? Math.round((q.totalMinutes ?? 20 * 60) / 60) : 20,
     deadline: q.deadline ?? addDays(today, 60),
     category: q.category ?? detectCategory(text) ?? 'proyectos',
   };
 }
 
-function retoToTask(r: Reto): NewTaskInput {
-  const base = { title: r.title, category: r.category, role: 'aspiracion' as const };
+export function retoToTask(r: Reto): NewTaskInput {
+  const base = { title: r.title, category: r.category, role: 'aspiracion' as const, ...prefToTask(r.pref ?? 'cualquiera', r.from ?? 17 * 60, r.to ?? 20 * 60) };
+  const days = r.days.length && r.days.length < 7 ? r.days : undefined;
   if (r.freq === 'fecha' || r.freq === 'libre')
-    return { ...base, kind: 'flexible', totalMinutes: r.hours * 60, sessionMinutes: 60, deadline: r.freq === 'fecha' ? r.deadline : undefined, isProject: true };
-  if (r.freq === 'mes') return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerMonth: r.times, days: r.days.length ? r.days : undefined };
-  if (r.days.length) return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.days.length, days: r.days };
-  return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.freq === 'dia' ? 7 : r.times };
+    return { ...base, kind: 'flexible', totalMinutes: r.hours * 60, sessionMinutes: 60, deadline: r.freq === 'fecha' ? r.deadline : undefined, isProject: true, days };
+  if (r.freq === 'mes') return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerMonth: r.times };
+  // las veces mandan; los días son solo en los que puede caer
+  const times = r.freq === 'dia' ? 7 : r.times;
+  return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: days ? Math.min(times, days.length) : times, days: r.freq === 'dia' ? undefined : days };
 }
 
 const DAY_SHORT = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
@@ -80,13 +88,13 @@ function daysLabel(days: number[]): string {
 }
 
 function describeReto(r: Reto): string {
-  if (r.freq === 'fecha') return `${r.hours} h en total · hasta el ${fmtShort(r.deadline)}`;
-  if (r.freq === 'libre') return `${r.hours} h en total · sin prisa`;
-  const when = r.days.length ? ` · ${daysLabel(r.days)}` : '';
-  if (r.days.length && r.freq !== 'mes') return `${r.days.length === 7 ? 'Cada día' : `${r.days.length}× por semana`} · ${fmtDuration(r.minutes)}${when}`;
+  const pd = r.days.length && r.days.length < 7 ? ` · puede caer ${daysLabel(r.days)}` : '';
+  if (r.freq === 'fecha') return `${r.hours} h en total · hasta el ${fmtShort(r.deadline)}${pd}`;
+  if (r.freq === 'libre') return `${r.hours} h en total · sin prisa${pd}`;
+  const when = r.days.length && r.freq === 'semana' ? ` · puede caer ${daysLabel(r.days)}` : '';
   if (r.freq === 'dia') return `Cada día · ${fmtDuration(r.minutes)}${when}`;
   if (r.freq === 'mes') return `${r.times}× al mes · ${fmtDuration(r.minutes)}${when}`;
-  return `${r.times}× por semana · ${fmtDuration(r.minutes)}${when}`;
+  return `${r.days.length ? Math.min(r.times, r.days.length) : r.times}× por semana · ${fmtDuration(r.minutes)}${when}`;
 }
 
 /**
@@ -199,6 +207,11 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                 <TimeSelect value={p.bed} onChange={(bed) => setP({ ...p, bed })} label="Me acuesto" from={18 * 60} nextDay="(madrugada)" />
               </label>
             </div>
+            <div className="relax-row">
+              <Icon name="moon" size={18} />
+              <span className="grow">Antes de dormir, sin tareas (para desconectar)</span>
+              <DurationSelect value={p.relaxMinutes} onChange={(relaxMinutes) => setP({ ...p, relaxMinutes })} label="Desconectar antes de dormir" maxHours={4} />
+            </div>
             <h2 className="quiz-title">¿Qué obligaciones tienes?</h2>
             <p className="muted small">Lo que haces sí o sí. Por ejemplo: trabajar, llevar a los niños al cole, ir al gimnasio…</p>
             <div className="mine">
@@ -234,6 +247,23 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                     <div className="dl-top">
                       <CatIcon cat={cat} title={d.title} size={30} />
                       <input className="dl-title grow" value={d.title} aria-label="Nombre de la obligación" onChange={(e) => setDuty(k, { title: e.target.value })} />
+                      <button
+                        className="dl-split"
+                        aria-label={`Partir ${d.title} en dos`}
+                        title="Partir en dos (p. ej. jornada partida)"
+                        onClick={() =>
+                          setDuties((x) => {
+                            const len = (d.end - d.start + 1440) % 1440 || 60;
+                            const mid = d.start + Math.round(len / 2 / 15) * 15;
+                            // primera parte hasta la mitad, una hora de hueco y la segunda hasta el final
+                            const first = { ...d, end: mid };
+                            const second = { ...d, start: Math.min(mid + 60, d.start + len - 15) % 1440, end: d.end };
+                            return [...x.slice(0, k), first, second, ...x.slice(k + 1)];
+                          })
+                        }
+                      >
+                        ✂ Partir
+                      </button>
                       <button className="dl-x" aria-label={`Quitar ${d.title}`} onClick={() => setDuties((x) => x.filter((_, j) => j !== k))}>
                         ✕
                       </button>
@@ -415,7 +445,7 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
   const [editingAt, setEditingAt] = useState<number | null>(null);
   const write = (t: string) => {
     setText(t);
-    setD(t.trim() ? (old) => (old ? { ...retoFromText(t, today), freq: old.freq, times: old.times, minutes: old.minutes, when: old.when, days: old.days, hours: old.hours, deadline: old.deadline, title: editingAt != null ? t.trim() : retoFromText(t, today).title } : retoFromText(t, today)) : null);
+    setD(t.trim() ? (old) => (old ? { ...retoFromText(t, today), freq: old.freq, times: old.times, minutes: old.minutes, when: old.when, days: old.days, pref: old.pref, from: old.from, to: old.to, hours: old.hours, deadline: old.deadline, title: editingAt != null ? t.trim() : retoFromText(t, today).title } : retoFromText(t, today)) : null);
   };
   const pickExample = (t: string) => {
     setText(t);
@@ -476,29 +506,23 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
           {(d.freq === 'dia' || d.freq === 'semana' || d.freq === 'mes') && (
             <>
               <p className="reto-q">¿Cuánto rato cada vez?</p>
-              <div className="chips">
-                {[15, 30, 45, 60, 90, 120].map((m) => (
-                  <button key={m} className={`chip ${d.minutes === m ? 'on' : ''}`} onClick={() => set({ minutes: m })}>
-                    {fmtDuration(m)}
-                  </button>
-                ))}
-              </div>
-              <p className="reto-q">¿Qué días? {d.freq !== 'mes' && <small className="muted">(si no marcas ninguno, elijo yo los mejores)</small>}</p>
-              <DayPicker value={d.days} onChange={(days) => set({ days, times: days.length && d.freq === 'semana' ? days.length : d.times, freq: days.length === 7 ? 'dia' : d.freq === 'dia' && days.length ? 'semana' : d.freq })} />
+              <DurationSelect value={d.minutes} onChange={(minutes) => set({ minutes })} label="Cada vez" />
             </>
           )}
           {(d.freq === 'fecha' || d.freq === 'libre') && (
             <>
               <p className="reto-q">¿Cuántas horas le echas en total? (a ojo)</p>
-              <div className="chips">
-                {[5, 10, 20, 40, 80].map((h) => (
-                  <button key={h} className={`chip ${d.hours === h ? 'on' : ''}`} onClick={() => set({ hours: h })}>
-                    {h} h
-                  </button>
-                ))}
-              </div>
+              <DurationSelect value={d.hours * 60} onChange={(m) => set({ hours: Math.max(1, Math.round(m / 60)) })} label="Horas en total" maxHours={300} hoursOnly />
             </>
           )}
+          {d.freq !== 'dia' && d.freq !== 'mes' && (
+            <>
+              <p className="reto-q">¿Qué días puede caer?</p>
+              <PossibleDays value={d.days} onChange={(days) => set({ days })} />
+            </>
+          )}
+          <p className="reto-q">¿Cuándo prefieres?</p>
+          <PrefPicker pref={d.pref ?? 'cualquiera'} from={d.from ?? 17 * 60} to={d.to ?? 20 * 60} onChange={(v) => set(v)} />
           {d.freq === 'fecha' && (
             <>
               <p className="reto-q">¿Para cuándo?</p>

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { AppState } from '../types';
-import { CATEGORIES } from '../types';
+import { AREAS, AREA_IDS, areaMinutes, monthRange, targetStatus, yearRange } from '../lib/areas';
 import { monthStats, streak } from '../lib/stats';
 import { fmtDuration, fmtMonth, fmtShort, fromKey, monthKey, pad } from '../lib/time';
 import { ACHIEVEMENTS, SHOP, owns, recentJournal, seasonFor, type Slot } from '../lib/rewards';
 import { Bonsai } from './Bonsai';
 import { Sheet } from './ui';
-import { CatMark, Icon } from './Icons';
+import { Icon } from './Icons';
 
 function bonsaiMessage(leaves: number, buds: number): string {
   if (leaves === 0 && buds === 0) return 'Tu bonsái espera su primera hoja. Añade algo que quieras cultivar 🌱';
@@ -34,23 +34,37 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
     const d = fromKey(`${month}-01`);
     d.setMonth(d.getMonth() + n);
     const k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-    if (k <= monthKey(today)) setMonth(k);
+    setMonth(k <= monthKey(today) ? k : monthKey(today));
   };
-  const totalMin = Object.values(st.minutesByCat).reduce((a, b) => a + b, 0);
-  const maxMin = Math.max(1, ...Object.values(st.minutesByCat));
-  const forgotten = CATEGORIES.filter((c) => (c.id === 'social' || c.id === 'bienestar') && st.minutesByCat[c.id] === 0);
+  const [scope, setScope] = useState<'mes' | 'año'>('mes');
+  const year = month.slice(0, 4);
+  const [rFrom, rTo] = scope === 'mes' ? monthRange(month) : yearRange(year);
+  const done = areaMinutes(state, rFrom, rTo, 'done', today);
+  const scale = scope === 'mes' ? 1 : 12;
+  const maxDone = Math.max(1, ...AREA_IDS.map((id) => done[id]));
+  const MONTHS = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  const yearMonths =
+    scope === 'año'
+      ? MONTHS.map((label, k) => {
+          const key = `${year}-${pad(k + 1)}`;
+          const [a, b] = monthRange(key);
+          const m = areaMinutes(state, a, b, 'done', today);
+          return { key, label, min: AREA_IDS.filter((id) => id !== 'trabajo').reduce((x, id) => x + m[id], 0) };
+        })
+      : [];
+  const yearMax = Math.max(1, ...yearMonths.map((m) => m.min));
 
   return (
     <div className="view">
       <header className="cal-head">
-        <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mes anterior">
+        <button className="icon-btn" onClick={() => shift(scope === 'año' ? -12 : -1)} aria-label="Anterior">
           ‹
         </button>
         <div className="center">
           <p className="eyebrow">El bonsái de la vida</p>
-          <h1 className="cap">{fmtMonth(month)}</h1>
+          <h1 className="cap">{scope === 'año' ? month.slice(0, 4) : fmtMonth(month)}</h1>
         </div>
-        <button className="icon-btn" onClick={() => shift(1)} disabled={isCurrent} aria-label="Mes siguiente">
+        <button className="icon-btn" onClick={() => shift(scope === 'año' ? 12 : 1)} disabled={scope === 'año' ? month.slice(0, 4) >= today.slice(0, 4) : isCurrent} aria-label="Siguiente">
           ›
         </button>
       </header>
@@ -130,26 +144,54 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
         </div>
       </div>
 
-      <section className="card">
-        <p className="h3">Equilibrio del mes</p>
-        <p className="muted small">{totalMin ? `${fmtDuration(totalMin)} dedicadas a lo que te importa` : 'Aún sin datos este mes.'}</p>
-        <div className="balance">
-          {CATEGORIES.map((c) => (
-            <div key={c.id} className="balance-row">
-              <span className="balance-label">
-                <CatMark cat={c.id} /> {c.label}
-              </span>
-              <span className="balance-bar">
-                <span style={{ width: `${(st.minutesByCat[c.id] / maxMin) * 100}%`, background: c.color }} />
-              </span>
-              <span className="balance-val muted small">{st.minutesByCat[c.id] ? fmtDuration(st.minutesByCat[c.id]) : '—'}</span>
-            </div>
-          ))}
+      <section className="card area-balance">
+        <div className="ab-head">
+          <p className="h3">{scope === 'mes' ? 'Tu mes, por áreas' : `Tu ${month.slice(0, 4)}, por áreas`}</p>
+          <div className="segmented two mini-seg">
+            <button className={scope === 'mes' ? 'on' : ''} onClick={() => setScope('mes')}>
+              Mes
+            </button>
+            <button className={scope === 'año' ? 'on' : ''} onClick={() => setScope('año')}>
+              Año
+            </button>
+          </div>
         </div>
-        {isCurrent && totalMin > 0 && forgotten.length > 0 && (
-          <p className="tip-inline">
-            💛 Este mes aún no hay nada de {forgotten.map((c) => c.label.toLowerCase()).join(' ni de ')}. Tu bonsái crece más bonito con equilibrio.
-          </p>
+        <p className="muted small">Lo que has hecho de verdad. La barra se llena hasta el objetivo (o el límite) que pusiste en Proyectos.</p>
+        <div className="balance">
+          {AREA_IDS.filter((id) => done[id] > 0 || state.areaTargets?.[id]).map((id) => {
+            const a = AREAS[id];
+            const t = state.areaTargets?.[id];
+            const goal = t ? t.hours * 60 * scale : 0;
+            const st = targetStatus(done[id], t, scale);
+            const width = goal ? Math.min(100, (done[id] / goal) * 100) : (done[id] / maxDone) * 100;
+            return (
+              <div key={id} className={`balance-row ${st?.over ? 'over' : ''}`}>
+                <span className="balance-label">
+                  <i className="ab-dot" style={{ background: a.color }} /> {a.label}
+                </span>
+                <span className="balance-bar">
+                  <span style={{ width: `${width}%`, background: st?.over ? '#E0574A' : a.color }} />
+                </span>
+                <span className="balance-val small">
+                  {fmtDuration(done[id]) || '—'}
+                  {goal ? <em> / {Math.round(goal / 60)} h</em> : null}
+                </span>
+              </div>
+            );
+          })}
+          {AREA_IDS.every((id) => !done[id] && !state.areaTargets?.[id]) && <p className="muted small">Aún sin datos {scope === 'mes' ? 'este mes' : 'este año'}.</p>}
+        </div>
+        {scope === 'año' && (
+          <div className="year-bars" aria-label="Horas hechas cada mes">
+            {yearMonths.map((m) => (
+              <button key={m.key} className={`yb ${m.key === month ? 'on' : ''}`} onClick={() => (setMonth(m.key), setScope('mes'))} disabled={m.key > monthKey(today)}>
+                <span className="yb-bar">
+                  <span style={{ height: `${(m.min / yearMax) * 100}%` }} />
+                </span>
+                <small>{m.label}</small>
+              </button>
+            ))}
+          </div>
         )}
       </section>
 

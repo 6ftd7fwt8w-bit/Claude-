@@ -388,6 +388,31 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | El bonsái: «Tu bonsái es el reflejo de tu calidad de vida» sale plegado |
 | ✅ | **Elegir la hora como en la alarma del iPhone**: tocas la hora y salen dos ruedas (horas y minutos de 5 en 5) que giran sin fin (23 → 00 → 01). En todas partes: encuesta, añadir, mover, pausas, comida y trabajo |
 
+## 23. Novedades v23: calendario limpio, ruedas, armonía de vida y bonsái por áreas
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Arreglado el calendario «raro»: los bloques de la semana se apilaban uno tras otro por un fallo de estilo |
+| ✅ | El planificador deja aire entre tareas (20 min si hay sitio) en vez de ponerlas pegadas, y el deporte no acaba más tarde de las 21:30 |
+| ✅ | Calendario: Día con el mismo formato que la semana (en grande, con la línea de «ahora»), sin Línea/Horas ni Tiras. Nada se corta abajo |
+| ✅ | «Tu día» en Hoy se ve entero, sin scroll dentro del scroll |
+| ✅ | La energía solo aparece en los días que la has marcado (no en días futuros) |
+| ✅ | Tocar una roca (trabajo, comida…) en el calendario la abre para editarla |
+| ✅ | Tras la encuesta, siempre a la pestaña Hoy |
+| ✅ | Tour interactivo: practicas con una tarea de mentira (Hecho, Más tarde, Hice una parte) y luego te enseña Añadir y las pestañas |
+| ✅ | Ficha de tarea simple: Editar arriba (duración y nota solo al editar), Hecho / Hice una parte, «Muévelo a otro momento» destacado y Eliminar |
+| ✅ | Duraciones con ruedas (horas y minutos) en todas partes; las horas totales de un proyecto, con una rueda de horas |
+| ✅ | «A una hora…» se ve como un botón que abre las ruedas (ya no parece una hora fija sin cambiar) |
+| ✅ | Lo recurrente y los proyectos: «¿Cuántas veces?» por un lado y «¿Qué días puede caer?» por otro, con aviso de que no tiene por qué ser todos esos días |
+| ✅ | Arreglado: cambiar un reto de 5 a 3 veces por semana se refleja de verdad |
+| ✅ | Franja preferida: Me da igual / Mañanas / Tardes / De … a … |
+| ✅ | Obligaciones: «✂ Partir» para jornada partida (y la comida cae en el hueco) |
+| ✅ | En la encuesta vuelve el tiempo para desconectar antes de dormir |
+| ✅ | Retos y proyectos con barra de % (proyectos: cuánto queda; retos: cómo vas esta semana) |
+| ✅ | **Tu armonía de vida** en Proyectos: donut del mes por áreas (trabajo, proyectos, relaciones, salud, ocio, banalidades, casa), tus prioridades y objetivos (al menos) o límites (como mucho). Un límite, p. ej. banalidades 10 h/mes, se respeta al planificar lo recurrente |
+| ✅ | Bonsái: barras por área que se llenan hasta tu objetivo o límite (en rojo si te pasas), por mes o por año, con los meses pasados |
+| ✅ | Ajustes reordenados en grupos: Tú, Tu horario, Ayudas, Aspecto, Tu otro calendario, Tus datos |
+
 ---
 
 ## Hoja de ruta técnica

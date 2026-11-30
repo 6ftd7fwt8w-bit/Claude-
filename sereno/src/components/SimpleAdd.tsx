@@ -5,7 +5,7 @@ import type { NewTaskInput } from '../lib/scheduler';
 import { addDays, fmtDuration, fmtShort, minToHm, todayKey, weekday } from '../lib/time';
 import { toDraft } from './QuickCapture';
 import { CatIcon, Icon, type IconName } from './Icons';
-import { DayPicker, TimeSelect } from './ui';
+import { DurationSelect, PossibleDays, PrefPicker, TimeSelect, prefToTask, type Pref } from './ui';
 
 /** Qué tipo de cosa es: lo detecto al escribir y se cambia de un toque */
 type Kind = 'una' | 'repite' | 'proyecto';
@@ -16,7 +16,6 @@ const KINDS: { id: Kind; icon: IconName; label: string; hint: string }[] = [
 ];
 
 const EXAMPLES = ['Médico el jueves a las 10:30', 'Gimnasio lunes y miércoles a las 19', 'Preparar la mudanza 10 horas', 'Comer con mis padres el sábado de 14 a 16', 'Renovar el DNI'];
-const DURATIONS = [15, 30, 45, 60, 90, 120];
 const DAY_RE: [RegExp, number][] = [
   [/\blunes\b/, 1],
   [/\bmartes\b/, 2],
@@ -42,6 +41,10 @@ interface Form {
   days: number[];
   times: number;
   perMonth: boolean;
+  /** franja preferida (si no hay hora fija) */
+  pref: Pref;
+  from: number;
+  to: number;
   /** proyecto */
   hours: number;
   deadline: string | null;
@@ -83,6 +86,9 @@ export function detect(text: string, state: AppState, defaultDate?: string): For
     hours: project ? Math.max(2, Math.round(d.minutes / 60)) : 10,
     deadline: project && d.when === 'fecha' ? d.date : null,
     session: 60,
+    pref: 'cualquiera',
+    from: 17 * 60,
+    to: 20 * 60,
   };
 }
 
@@ -97,10 +103,13 @@ export function toInput(f: Form, today: string): NewTaskInput {
     if (f.at != null && f.day !== 'semana') return { ...base, kind: 'evento', totalMinutes: f.minutes, date, start: f.at };
     return { ...base, kind: 'flexible', totalMinutes: f.minutes, sessionMinutes: f.minutes, deadline: f.day === 'semana' ? sunday(today) : date, fixedStart: f.at ?? undefined };
   }
+  const when = f.at == null ? prefToTask(f.pref, f.from, f.to) : {};
   if (f.kind === 'repite') {
-    if (f.perMonth) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerMonth: f.times, fixedStart: f.at ?? undefined, role: 'aspiracion' };
-    if (f.days.length) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerWeek: f.days.length, days: f.days, fixedStart: f.at ?? undefined, role: 'aspiracion' };
-    return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerWeek: f.times, fixedStart: f.at ?? undefined, role: 'aspiracion' };
+    const days = f.days.length && f.days.length < 7 ? f.days : undefined;
+    if (f.perMonth) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerMonth: f.times, fixedStart: f.at ?? undefined, role: 'aspiracion', ...when };
+    // veces por semana + días en los que puede caer (si son tantos días como veces, son fijos)
+    const times = days ? Math.min(f.times, days.length) : f.times;
+    return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerWeek: f.days.length === 7 && !days ? Math.min(7, f.times) : times, days, fixedStart: f.at ?? undefined, role: 'aspiracion', ...when };
   }
   return {
     ...base,
@@ -111,6 +120,7 @@ export function toInput(f: Form, today: string): NewTaskInput {
     isProject: true,
     days: f.days.length && f.days.length < 7 ? f.days : undefined,
     role: 'aspiracion',
+    ...when,
   };
 }
 
@@ -121,7 +131,8 @@ function summary(f: Form): string {
     return `${day}${at} · ${fmtDuration(f.minutes)}`;
   }
   if (f.kind === 'repite') {
-    const when = f.perMonth ? `${f.times}× al mes` : f.days.length === 7 ? 'Cada día' : f.days.length ? dayNames(f.days) : `${f.times}× por semana`;
+    const n = f.days.length ? Math.min(f.times, f.days.length) : f.times;
+    const when = f.perMonth ? `${f.times}× al mes` : n >= 7 ? 'Cada día' : f.days.length && n >= f.days.length ? dayNames(f.days) : `${n}× por semana${f.days.length ? ` (${dayNames(f.days)})` : ''}`;
     return `${when}${f.at != null ? ` a las ${hm(f.at)}` : ''} · ${fmtDuration(f.minutes)}`;
   }
   return `${f.hours} h en total${f.deadline ? ` · hasta el ${fmtShort(f.deadline)}` : ' · sin fecha'} · sesiones de ${fmtDuration(Math.min(f.session, f.hours * 60))}`;
@@ -343,26 +354,40 @@ export function SimpleAdd({
 
               {f.kind === 'repite' && (
                 <>
-                  <p className="add-q">¿Qué días?</p>
-                  <DayPicker value={f.days} onChange={(days) => set({ days, perMonth: false })} />
-                  {f.days.length === 0 && (
+                  <p className="add-q">¿Cuántas veces?</p>
+                  <div className="chips">
+                    {[1, 2, 3, 4, 5, 7].map((n) => (
+                      <button key={n} className={`chip ${!f.perMonth && f.times === n ? 'on' : ''}`} onClick={() => set({ times: n, perMonth: false })}>
+                        {n === 7 ? 'Cada día' : `${n}× semana`}
+                      </button>
+                    ))}
+                    {[1, 2].map((n) => (
+                      <button key={`m${n}`} className={`chip ${f.perMonth && f.times === n ? 'on' : ''}`} onClick={() => set({ times: n, perMonth: true })}>
+                        {n}× mes
+                      </button>
+                    ))}
+                  </div>
+                  {!f.perMonth && f.times < 7 && (
                     <>
-                      <p className="add-hint">¿No importa el día? Dime cuántas veces y elijo yo los mejores huecos:</p>
-                      <div className="chips">
-                        {[1, 2, 3, 4, 5].map((n) => (
-                          <button key={n} className={`chip ${!f.perMonth && f.times === n ? 'on' : ''}`} onClick={() => set({ times: n, perMonth: false })}>
-                            {n}× semana
-                          </button>
-                        ))}
-                        {[1, 2].map((n) => (
-                          <button key={`m${n}`} className={`chip ${f.perMonth && f.times === n ? 'on' : ''}`} onClick={() => set({ times: n, perMonth: true })}>
-                            {n}× mes
-                          </button>
-                        ))}
-                      </div>
+                      <p className="add-q">¿Qué días puede caer?</p>
+                      <PossibleDays
+                        value={f.days}
+                        onChange={(days) => set({ days })}
+                        hint={
+                          f.days.length && f.days.length <= f.times
+                            ? 'Con tantos días como veces, serán siempre esos días.'
+                            : 'Los días que te vienen bien. Elijo yo cuáles, no tiene por qué ser todos.'
+                        }
+                      />
                     </>
                   )}
                   <AtRow at={f.at} onChange={(at) => set({ at })} />
+                  {f.at == null && (
+                    <>
+                      <p className="add-q">¿Cuándo prefieres?</p>
+                      <PrefPicker pref={f.pref} from={f.from} to={f.to} onChange={(v) => set(v)} />
+                    </>
+                  )}
                   <Durations value={f.minutes} onChange={(minutes) => set({ minutes })} label="¿Cuánto rato cada vez?" />
                 </>
               )}
@@ -370,15 +395,7 @@ export function SimpleAdd({
               {f.kind === 'proyecto' && (
                 <>
                   <p className="add-q">¿Cuántas horas le echas en total? (a ojo)</p>
-                  <div className="chips">
-                    {[...new Set([2, 5, 10, 20, 40, f.hours])]
-                      .sort((a, b) => a - b)
-                      .map((h) => (
-                        <button key={h} className={`chip ${f.hours === h ? 'on' : ''}`} onClick={() => set({ hours: h })}>
-                          {h} h
-                        </button>
-                      ))}
-                  </div>
+                  <DurationSelect value={f.hours * 60} onChange={(m) => set({ hours: Math.max(1, Math.round(m / 60)) })} label="Horas en total" maxHours={300} hoursOnly />
                   <p className="add-q">¿Para cuándo?</p>
                   <div className="chips">
                     <button className={`chip ${!f.deadline ? 'on' : ''}`} onClick={() => set({ deadline: null })}>
@@ -396,17 +413,11 @@ export function SimpleAdd({
                     </label>
                   </div>
                   <p className="add-q">Sesiones de</p>
-                  <div className="chips">
-                    {[30, 60, 90, 120].map((m) => (
-                      <button key={m} className={`chip ${f.session === m ? 'on' : ''}`} onClick={() => set({ session: m })}>
-                        {fmtDuration(m)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="add-q">
-                    ¿Qué días? <small className="muted">(ninguno = cualquiera)</small>
-                  </p>
-                  <DayPicker value={f.days} onChange={(days) => set({ days })} />
+                  <DurationSelect value={f.session} onChange={(session) => set({ session })} label="Cada sesión" />
+                  <p className="add-q">¿Qué días puede caer?</p>
+                  <PossibleDays value={f.days} onChange={(days) => set({ days })} hint="Los días en los que le puedes dar caña. Ninguno marcado: cualquiera." />
+                  <p className="add-q">¿Cuándo prefieres?</p>
+                  <PrefPicker pref={f.pref} from={f.from} to={f.to} onChange={(v) => set(v)} />
                 </>
               )}
             </div>
@@ -430,8 +441,9 @@ function AtRow({ at, onChange }: { at: number | null; onChange: (m: number | nul
           Búscame hueco
         </button>
         <span className={`chip time-chip ${at != null ? 'on' : ''}`}>
-          {at == null && <span onClick={() => onChange(19 * 60)}>A una hora</span>}
-          {at != null && <TimeSelect value={at} onChange={onChange} label="Hora" />}
+          <Icon name="clock" size={15} />
+          <TimeSelect value={at ?? 19 * 60} onChange={onChange} label="A qué hora" placeholder={at == null ? 'A una hora…' : undefined} />
+          {at != null && <small className="tap-change">cambiar</small>}
         </span>
       </div>
     </>
@@ -442,15 +454,7 @@ function Durations({ value, onChange, label = '¿Cuánto dura?' }: { value: numb
   return (
     <>
       <p className="add-q">{label}</p>
-      <div className="chips">
-        {[...new Set([...DURATIONS, value])]
-          .sort((a, b) => a - b)
-          .map((m) => (
-            <button key={m} className={`chip ${value === m ? 'on' : ''}`} onClick={() => onChange(m)}>
-              {fmtDuration(m)}
-            </button>
-          ))}
-      </div>
+      <DurationSelect value={value} onChange={onChange} label={label.replace(/[¿?]/g, '')} />
     </>
   );
 }

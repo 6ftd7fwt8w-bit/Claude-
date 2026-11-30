@@ -99,6 +99,8 @@ export interface Task {
   fixedStart?: number;
   /** a partir de una hora (p. ej. no antes de las 17:00) */
   after?: number;
+  /** como muy tarde, que acabe a esta hora (franja «de tal a tal hora») */
+  before?: number;
   /** entre semana, fines de semana o cualquier día */
   dayType?: DayType;
   /** notas libres de la tarea o proyecto */
@@ -211,6 +213,14 @@ export interface Profile {
   createdAt: string;
 }
 
+export type LifeArea = 'trabajo' | 'proyectos' | 'relaciones' | 'salud' | 'ocio' | 'banalidades' | 'hogar';
+export interface AreaTarget {
+  /** horas al mes */
+  hours: number;
+  /** 'min': objetivo (al menos) · 'max': límite (como mucho) */
+  kind: 'min' | 'max';
+}
+
 export interface AppState {
   version: 1;
   profile: Profile | null;
@@ -242,6 +252,8 @@ export interface AppState {
   history: Record<string, DayRecord>;
   /** estilo de color elegido */
   palette?: PaletteId;
+  /** objetivos (al menos) o límites (como mucho) de horas al mes por área de vida */
+  areaTargets?: Partial<Record<LifeArea, AreaTarget>>;
   /** ya ha visto la explicación de cómo añadir cosas */
   seenAddHint?: boolean;
   /** ya ha visto (o saltado) el recorrido inicial */

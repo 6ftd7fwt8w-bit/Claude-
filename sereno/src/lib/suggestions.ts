@@ -102,8 +102,10 @@ const SHORT_DAYS = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
 export function timesLabel(times: number, days?: number[], perMonth?: number): string {
   if (perMonth) return `${perMonth}×/mes`;
   if (days?.length) {
+    const list = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d)).map((d) => SHORT_DAYS[d]).join(' ');
+    if (times && times < days.length) return `${times}×/semana · puede caer ${list}`;
     if (days.length === 7) return 'cada día';
-    return [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d)).map((d) => SHORT_DAYS[d]).join(' ');
+    return list;
   }
   return times >= 7 ? 'cada día' : `${times}×/semana`;
 }

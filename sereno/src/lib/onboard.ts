@@ -18,6 +18,10 @@ export function profileWithDuties(p: Profile, duties: Duty[]): Profile {
   const work = duties.find((d) => isWorkDuty(d.title));
   const eatsLunch = duties.some((d) => /comer|comida|almorz/i.test(d.title));
   const eatsDinner = duties.some((d) => /\bcena|cenar/i.test(d.title));
+  // jornada partida: la comida va en el hueco entre las dos partes
+  const second = work && duties.find((d) => d !== work && isWorkDuty(d.title) && d.start > work.end);
+  const gap = second ? second.start - work!.end : 0;
+  const lunch = second && gap >= 30 && !eatsLunch ? { lunch: work!.end, lunchDuration: Math.min(90, gap) } : {};
   return {
     ...p,
     works: !!work,
@@ -25,6 +29,7 @@ export function profileWithDuties(p: Profile, duties: Duty[]): Profile {
     commute: 0,
     lunchDuration: eatsLunch ? 0 : p.lunchDuration,
     dinnerDuration: eatsDinner ? 0 : p.dinnerDuration,
+    ...lunch,
   };
 }
 

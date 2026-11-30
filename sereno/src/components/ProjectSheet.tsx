@@ -4,7 +4,7 @@ import { catById, taskColor, type Step } from '../types';
 import { projectStatus, stepsPlan, uid, type ConflictFix, type TaskPatch } from '../lib/scheduler';
 import { ConflictBox } from './ConflictBox';
 import { fmtDuration, fmtRelative, fmtShort, minToHm } from '../lib/time';
-import { DayPicker, daysFrom, DurationPicker, Sheet } from './ui';
+import { daysFrom, DurationPicker, PossibleDays, Sheet } from './ui';
 import { CatMark } from './Icons';
 
 const MILESTONES = [
@@ -184,10 +184,11 @@ export function ProjectSheet({
             </div>
           )}
           <div className="field">
-            <span>¿Qué días? <small className="muted">(ninguno marcado = cualquiera)</small></span>
-            <DayPicker
+            <span>¿Qué días puede caer?</span>
+            <PossibleDays
               value={daysFrom(task.days, task.dayType)}
               onChange={(days) => onPatch(task.id, { days: days.length && days.length < 7 ? days : null, dayType: 'any' })}
+              hint="Los días en los que le puedes dar caña. Ninguno marcado: cualquiera."
             />
           </div>
         </div>

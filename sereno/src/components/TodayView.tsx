@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { catById, taskColor } from '../types';
 import { energyFor, sessionsOn, type Interval } from '../lib/scheduler';
@@ -223,13 +223,6 @@ export function TodayView(props: Props) {
   const p = state.profile!;
   const energy = energyFor(state, today);
   const declared = state.energy[today] != null;
-  const dayRef = useRef<HTMLDivElement>(null);
-  // «Tu día» arranca centrado en la hora actual (como Outlook)
-  useEffect(() => {
-    const box = dayRef.current;
-    const now = box?.querySelector<HTMLElement>('.ag-now');
-    if (box && now) box.scrollTop = Math.max(0, now.offsetTop - 110);
-  }, [today]);
 
   return (
     <div className="view today-simple">
@@ -287,7 +280,7 @@ export function TodayView(props: Props) {
 
       <h2 className="section-title">Tu día</h2>
       <p className="muted small section-sub">Toca una tarea para marcarla como hecha o editarla. El círculo de la derecha la marca de un toque.</p>
-      <div className="card today-agenda" ref={dayRef}>
+      <div className="card today-agenda">
         <DayAgenda
           state={state}
           date={today}

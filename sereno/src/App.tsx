@@ -4,10 +4,10 @@ import type { AppState, Session, Task } from './types';
 import {
   addRechargeBefore,
   addTask,
-  moveAfter,
   setSessionDuration,
   setSessionNote,
   setDayOverride,
+  setAreaTarget,
   fixConflict,
   type Interval,
   archiveTask,
@@ -227,6 +227,8 @@ export default function App() {
       <Welcome
         onDone={(st) => {
           replace(st);
+          setTab('hoy');
+          setSub(null);
           window.scrollTo({ top: 0 });
         }}
       />
@@ -390,12 +392,11 @@ export default function App() {
           />
         )}
         {tab === 'calendario' && (
-          <CalendarView state={state} today={today} onComplete={complete} onUndo={undo}
+          <CalendarView
+            state={state}
+            today={today}
             onTap={setActing}
-            onTapTime={(date, min) => setAddAt({ date, start: min })}
-            onTapGap={(date, gap) => setGapAt({ date, gap })}
             onTapBlock={(date, block, minute) => setBlockAt({ date, block, minute })}
-            onDrop={(x, start) => say(act((st, ctx) => moveSession(st, x.id, x.date, start, ctx)))}
             onAddDay={(date) => {
               setCapture({ date });
               setModal('capture');
@@ -412,6 +413,7 @@ export default function App() {
               setModal('add');
             }}
             onAdd={() => openAction('add')}
+            onTarget={(area, t) => say(act((st, ctx) => setAreaTarget(st, area, t, ctx)))}
           />
         )}
         {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} onBreathe={() => setModal('breathe')} />}
@@ -543,10 +545,7 @@ export default function App() {
           onComplete={doComplete}
           onUndo={undo}
           onMove={move}
-          onPostpone={postpone}
           onPart={(x) => setSpent({ s: x, mode: 'part' })}
-          onMoveTo={(x, start) => say(act((st, ctx) => moveSession(st, x.id, x.date, start, ctx)))}
-          onMoveAfter={(x, afterId) => say(act((st, ctx) => moveAfter(st, x.id, afterId, ctx)))}
           onDuration={(x, min) => say(act((st, ctx) => setSessionDuration(st, x.id, min, ctx)))}
           onNote={(x, note) => act((st) => setSessionNote(st, x.id, note))}
           onToggleStep={(taskId, stepId) =>
@@ -713,28 +712,14 @@ export default function App() {
         <SettingsView
           page
           extra={
-            <div className="settings-extra">
-              <button className="you-persona" onClick={() => setQuiz(true)}>
-                <span className="persona-mini-icon">
-                  <Icon name="spark" size={20} />
-                </span>
-                <span className="grow">
-                  <strong>{state.persona ? state.persona.name : 'Descubre tu perfil'}</strong>
-                  <small>{state.persona ? 'Tu perfil · toca para repetir el test' : '6 preguntas y ajusto tu plan a ti'}</small>
-                </span>
-                <span className="qi-go">›</span>
-              </button>
-              <button className="you-persona" onClick={() => (setSub('valores'), window.scrollTo({ top: 0 }))}>
-                <span className="persona-mini-icon">
-                  <Icon name="balance" size={20} />
-                </span>
-                <span className="grow">
-                  <strong>Lo que te importa</strong>
-                  <small>Cuánto tiempo das a cada parte de tu vida</small>
-                </span>
-                <span className="qi-go">›</span>
-              </button>
-            </div>
+            <button className="set-row" onClick={() => setQuiz(true)}>
+              <Icon name="spark" size={18} />
+              <span className="grow">
+                {state.persona ? `Tu perfil: ${state.persona.name}` : 'Descubre tu perfil'}
+                <small>{state.persona ? 'Toca para repetir el test' : '6 preguntas y ajusto tu plan a ti'}</small>
+              </span>
+              <span className="set-chev">›</span>
+            </button>
           }
           palette={state.palette}
           onPalette={setPalette}
