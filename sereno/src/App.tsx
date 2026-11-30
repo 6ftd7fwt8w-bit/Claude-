@@ -45,6 +45,8 @@ import {
 } from './native';
 import { recurringToTask } from './components/Onboarding';
 import { ProfileQuiz } from './components/ProfileQuiz';
+import { SimpleAdd } from './components/SimpleAdd';
+import { YouView, type YouSub } from './components/YouView';
 import { Welcome } from './components/Welcome';
 import type { QuizPlan } from './lib/quiz';
 import { VISIONS, goalsFromVision } from './lib/values';
@@ -53,7 +55,6 @@ import { applyPalette, type PaletteId } from './lib/palettes';
 import { applyCombo, autoCoach } from './lib/coach';
 import { ProjectSheet } from './components/ProjectSheet';
 import { MindSheet } from './components/MindCard';
-import { QuickCapture, type CaptureResult } from './components/QuickCapture';
 import { SessionSheet } from './components/SessionSheet';
 import { AddAtSheet, FillGapSheet } from './components/AgendaSheets';
 import { BlockSheet } from './components/BlockSheet';
@@ -70,15 +71,13 @@ import { AddTask, type AddPreset } from './components/AddTask';
 import { MoveSheet } from './components/MoveSheet';
 import { Breathe, Celebration, Confirm, Toast } from './components/ui';
 
-type Tab = 'hoy' | 'calendario' | 'objetivos' | 'valores' | 'bonsai';
+type Tab = 'hoy' | 'calendario' | 'tu';
 type Modal = null | 'add' | 'capture' | 'energy' | 'breathe' | 'settings' | 'mind';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'calendario', label: 'Calendario' },
-  { id: 'objetivos', label: 'Objetivos' },
-  { id: 'valores', label: 'Valores' },
-  { id: 'bonsai', label: 'Bonsái' },
+  { id: 'tu', label: 'Tú' },
 ];
 
 export default function App() {
@@ -97,6 +96,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ text?: string; date?: string }>({});
   const [quiz, setQuiz] = useState(false);
+  const [sub, setSub] = useState<YouSub | null>(null);
   const [celebration, setCelebration] = useState<{ text: string; sub?: string } | null>(null);
   const [question, setQuestion] = useState<{ text: string; yes: string; onYes: () => void } | null>(null);
   const ask = (text: string, yes: string, onYes: () => void) => setQuestion({ text, yes, onYes });
@@ -154,24 +154,24 @@ export default function App() {
     if (a === 'breathe') setModal('breathe');
     if (a === 'energy') setModal('energy');
     if (a === 'today') setTab('hoy');
-    if (a === 'bonsai') setTab('bonsai');
+    if (a === 'bonsai') {
+      setTab('tu');
+      setSub('bonsai');
+    }
   }, []);
 
   // nuevo día / volver a la app: recolocar lo pendiente, aplicar lo hecho desde el widget, energía
   const wakeUp = useCallback(async () => {
     setToday(todayKey());
     let moved = 0;
-    let needEnergy = false;
     rawAct((s, ctx) => {
       if (!s.profile) return s;
-      needEnergy = s.energy[ctx.today] == null;
       if (s.lastOpen === ctx.today) return s;
       const r = rollover(s, ctx);
       moved = r.moved;
       return r.state;
     });
     if (moved > 0) setToast(`Lo que quedó pendiente lo he recolocado (${moved}) Sin culpa.`);
-    if (needEnergy) setModal((m) => m ?? 'energy');
 
     const actions = await takeWidgetActions();
     const ids = actions.filter((a) => a.type === 'complete').map((a) => a.sessionId);
@@ -228,7 +228,7 @@ export default function App() {
         onDone={(p: Profile) => {
           const t = todayKey();
           act((s, ctx) => applyValues({ ...s, profile: { ...p, createdAt: t }, lastOpen: t, vision: 'equilibrio' }, goalsFromVision(VISIONS[3]), ctx).state);
-          setModal('energy');
+          window.scrollTo({ top: 0 });
         }}
       />
     );
@@ -379,7 +379,13 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'objetivos' && (
+        {tab === 'tu' && !sub && <YouView state={state} today={today} onOpen={(x) => (setSub(x), window.scrollTo({ top: 0 }))} onQuiz={() => setQuiz(true)} />}
+        {tab === 'tu' && sub && (
+          <button className="back-btn" onClick={() => setSub(null)}>
+            ‹ Tú
+          </button>
+        )}
+        {tab === 'tu' && sub === 'objetivos' && (
           <GoalsView
             state={state}
             today={today}
@@ -407,7 +413,7 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'valores' && (
+        {tab === 'tu' && sub === 'valores' && (
           <ValuesView
             state={state}
             today={today}
@@ -423,10 +429,10 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} />}
+        {tab === 'tu' && sub === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} />}
       </main>
 
-      <button className="fab extended" aria-label="Añadir" onClick={() => openAction('add')}>
+      <button className="fab extended" data-tour="anadir" aria-label="Añadir" onClick={() => openAction('add')}>
         <Icon name="plus" size={24} />
         <span>Añadir</span>
       </button>
@@ -438,12 +444,11 @@ export default function App() {
             className={tab === t.id ? 'on' : ''}
             onClick={() => {
               setTab(t.id);
+              setSub(null);
               window.scrollTo({ top: 0 });
             }}
           >
-            <span className="tab-icon">
-              <TabIcon name={t.id} />
-            </span>
+            <span className="tab-icon">{t.id === 'tu' ? <Icon name="person" size={24} /> : <TabIcon name={t.id} />}</span>
             <span>{t.label}</span>
           </button>
         ))}
@@ -451,36 +456,20 @@ export default function App() {
       </nav>
 
       {modal === 'capture' && (
-        <QuickCapture
+        <SimpleAdd
+          key={capture.text ?? capture.date ?? 'nuevo'}
+          state={state}
           initialText={capture.text}
           defaultDate={capture.date}
-          learned={state.learned}
-          state={state}
-          onFix={(id, fix) => say(act((st, ctx) => fixConflict(st, id, fix, ctx)))}
           onClose={() => setModal(null)}
-          onFullForm={() => setModal('add')}
-          onFinish={(tasks, corrections, favorites) => {
-            const results: CaptureResult[] = [];
+          onAdd={(task, learned) =>
             act((st, ctx) => {
-              let s2 = st;
-              if (favorites.length) {
-                const keep = (s2.favorites ?? []).filter((f) => !favorites.some((n) => n.title.toLowerCase() === f.title.toLowerCase()));
-                s2 = { ...s2, favorites: [...keep, ...favorites].slice(-20) };
-              }
-              if (corrections.length) {
-                let learned = s2.learned;
-                for (const c of corrections) learned = learnCategory(learned, c.title, c.category);
-                s2 = { ...s2, learned };
-              }
-              for (const t of tasks) {
-                const r = addTask(s2, t, ctx);
-                s2 = r.state;
-                results.push({ title: t.title, category: t.category, message: r.message, taskId: s2.tasks[s2.tasks.length - 1]?.id });
-              }
-              return pruneValueBlocks(s2);
-            });
-            return results;
-          }}
+              let s2 = learned ? { ...st, learned: learnCategory(st.learned, learned.title, learned.category) } : st;
+              const r = addTask(s2, task, ctx);
+              s2 = pruneValueBlocks(r.state);
+              return { state: s2, message: r.message };
+            })
+          }
         />
       )}
       {modal === 'add' && (

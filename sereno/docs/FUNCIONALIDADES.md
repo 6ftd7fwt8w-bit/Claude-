@@ -328,6 +328,16 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Antes de empezar explica qué te llevas: tu perfil y qué te frena, tus valores en horas y tu plan adaptado |
 | ✅ | Preguntas reescritas, directas y con el tema que miden (tiempo libre, desconectar, constancia, energía, concentración, prioridades) |
 
+## 17. Novedades v17: mucho más fácil
+
+| | Funcionalidad |
+|---|---|
+| ✅ | **3 pestañas**: Hoy · Calendario · Tú (bonsái, lo que te importa, proyectos y hábitos) |
+| ✅ | Hoy: arriba **«Ahora toca»** con un botón grande **Hecho** y «Más tarde»; debajo, tu día solo con tus cosas |
+| ✅ | **Añadir en una sola pantalla**: escribes, ves cómo lo he entendido y pulsas Añadir. Día, hora, duración y si se repite se cambian tocándolos |
+| ✅ | Al abrir no te pregunta nada; recorrido de solo 3 pasos |
+| ✅ | Análisis de apps de referencia en [`SENCILLEZ.md`](SENCILLEZ.md) |
+
 ---
 
 ## Hoja de ruta técnica

@@ -11,11 +11,11 @@ import { CatIcon, CatMark, Icon } from './Icons';
 import { ADD_EXAMPLES } from './AskBar';
 
 /** fijo: un día y hora concretos (se apunta tal cual) · hueco: Sereno le busca sitio */
-type Mode = 'fijo' | 'hueco';
-type Repeat = 'no' | 'semana' | 'mes';
-type When = 'hoy' | 'manana' | 'semana' | 'proxima' | 'mes' | 'sinprisa' | 'fecha';
+export type Mode = 'fijo' | 'hueco';
+export type Repeat = 'no' | 'semana' | 'mes';
+export type When = 'hoy' | 'manana' | 'semana' | 'proxima' | 'mes' | 'sinprisa' | 'fecha';
 
-interface Draft {
+export interface Draft {
   title: string;
   category: CategoryId;
   detected?: CategoryId;
@@ -44,7 +44,7 @@ export interface CaptureResult {
   taskId?: string;
 }
 
-const WHEN: { id: When; label: string }[] = [
+export const WHEN: { id: When; label: string }[] = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'manana', label: 'Mañana' },
   { id: 'semana', label: 'Esta semana' },
@@ -76,7 +76,7 @@ function deadlineFor(when: When | undefined, date: string, today: string): strin
 
 const PROJECTISH: CategoryId[] = ['proyectos', 'aficiones', 'trabajo'];
 
-function toDraft(line: string, today: string, learned?: Record<string, CategoryId>, favorites: Favorite[] = [], defaultDate?: string): Draft {
+export function toDraft(line: string, today: string, learned?: Record<string, CategoryId>, favorites: Favorite[] = [], defaultDate?: string): Draft {
   const fav = favorites.find((f) => f.title.toLowerCase() === line.trim().toLowerCase());
   const q = parseQuick(line, today, learned);
   const detected = fav?.category ?? q.category ?? detectCategory(line, learned);
@@ -106,7 +106,7 @@ function toDraft(line: string, today: string, learned?: Record<string, CategoryI
   };
 }
 
-function toTask(d: Draft, today: string): NewTaskInput {
+export function toTask(d: Draft, today: string): NewTaskInput {
   const base = { title: d.title, category: d.category };
   if (d.mode === 'fijo') {
     if (d.repeat === 'no') return { ...base, kind: 'evento', totalMinutes: d.minutes, date: d.date, start: d.start };

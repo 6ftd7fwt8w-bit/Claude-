@@ -9,11 +9,9 @@ interface TourStep {
 }
 
 const STEPS: TourStep[] = [
-  { target: 'hero', icon: 'clock', title: 'Tu día de un vistazo', text: 'Lo que llevas hecho, tu tiempo libre y cómo está tu mente.' },
-  { target: 'anadir', icon: 'wand', title: 'Cuéntame lo que sea', text: 'Una cita, una tarea o un proyecto, como lo dirías. Yo lo coloco.' },
-  { target: 'coach', icon: 'spark', title: 'Tu coach', text: 'Combina tus tareas para que rindas más: moverte antes de concentrarte, respirar… Lo hace solo.' },
-  { target: 'dia', icon: 'calendar', title: 'Tu día en una línea', text: 'Toca un hueco libre para llenarlo o una tarea para moverla.' },
-  { target: 'tabs', icon: 'star', title: 'Todo lo demás', text: 'Objetivos, valores y tu bonsái, que crece con cada cosa que haces.' },
+  { target: 'hero', icon: 'check', title: 'Lo que toca ahora', text: 'Aquí ves lo siguiente que tienes. Cuando lo hagas, pulsa «Hecho».' },
+  { target: 'anadir', icon: 'plus', title: 'Añadir', text: 'Escribe lo que sea, como lo dirías: «Cena con Ana el sábado a las 9». Yo lo coloco.' },
+  { target: 'tabs', icon: 'person', title: 'Tu progreso', text: 'En «Tú» ves tu bonsái, que crece con cada cosa que haces.' },
 ];
 
 /** Recorrido opcional por lo básico: 5 pasos con foco en cada zona */
@@ -59,8 +57,8 @@ export function Tour({ onClose }: { onClose: () => void }) {
           <span className="tour-ico big">
             <Icon name="spark" size={30} />
           </span>
-          <p className="h3">¿Te enseño la app en 5 pasos?</p>
-          <p className="muted small">Menos de un minuto. Puedes saltarlo cuando quieras.</p>
+          <p className="h3">¿Te enseño cómo funciona?</p>
+          <p className="muted small">Son 3 pasos, menos de 30 segundos.</p>
           <div className="tour-actions">
             <button className="btn ghost" onClick={onClose}>
               Ahora no

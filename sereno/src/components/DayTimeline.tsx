@@ -49,7 +49,10 @@ export function DayTimeline({
   onToggle,
   onTapGap,
   onTapBlock,
+  simple,
 }: {
+  /** solo tus cosas (sin comidas, trayectos ni rutina; el trabajo, en pequeño) */
+  simple?: boolean;
   state: AppState;
   date: string;
   now?: number;
@@ -62,7 +65,9 @@ export function DayTimeline({
   const tasks = new Map(state.tasks.map((t) => [t.id, t]));
   const sessions = sessionsOn(state.sessions, date);
   const rows: Row[] = [
-    ...baseBlocks(state, date).map((b): Row => ({ kind: 'block', start: b.start, end: b.end, block: b })),
+    ...baseBlocks(state, date)
+      .filter((b) => !simple || b.kind === 'work')
+      .map((b): Row => ({ kind: 'block', start: b.start, end: b.end, block: b })),
     ...sessions.map((s): Row => ({ kind: 'session', start: s.start, end: s.start + s.duration, session: s })),
     ...freeGaps(state, date, now != null ? Math.ceil(now / 15) * 15 : 0).map((g): Row => ({ kind: 'free', start: g.start, end: g.end })),
   ].sort((a, b) => a.start - b.start || order(a) - order(b));
