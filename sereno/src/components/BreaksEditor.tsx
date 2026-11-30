@@ -1,5 +1,6 @@
+import { TimeSelect } from './ui';
 import type { WorkBreak } from '../types';
-import { fmtDuration, hmToMin, minToHm } from '../lib/time';
+import { fmtDuration, minToHm } from '../lib/time';
 
 const SUGGESTED: WorkBreak[] = [
   { start: 11 * 60, duration: 15 },
@@ -17,12 +18,7 @@ export function BreaksEditor({ value, onChange }: { value: WorkBreak[]; onChange
       {sorted.map((b, i) => (
         <div key={i} className="break-row">
           <span className="break-icon">◔</span>
-          <input
-            type="time"
-            aria-label="Hora de la pausa"
-            value={minToHm(b.start)}
-            onChange={(e) => e.target.value && set(i, { start: hmToMin(e.target.value) })}
-          />
+          <TimeSelect label="Hora de la pausa" value={b.start} onChange={(start) => set(i, { start })} />
           <div className="chips mini">
             {[5, 10, 15, 20, 30].map((d) => (
               <button key={d} type="button" className={`chip ${b.duration === d ? 'on' : ''}`} onClick={() => set(i, { duration: d })}>

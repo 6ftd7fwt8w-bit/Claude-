@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Profile } from '../types';
 import { mealsFor, workHours } from '../lib/scheduler';
-import { fmtDuration, fmtLong, hmToMin, minToHm } from '../lib/time';
+import { fmtDuration, fmtLong, minToHm } from '../lib/time';
 import type { Block } from './DayAgenda';
-import { DurationPicker, Sheet } from './ui';
+import { DurationPicker, Sheet, TimeSelect } from './ui';
 
 /** Tocar un bloque de la rutina: cambiarlo solo ese día, o añadir algo a esa hora. */
 export function BlockSheet({
@@ -50,7 +50,7 @@ export function BlockSheet({
           <div className="row2">
             <label className="field">
               <span>Empieza</span>
-              <input type="time" value={minToHm(mStart)} onChange={(e) => e.target.value && setMStart(hmToMin(e.target.value))} />
+              <TimeSelect value={mStart} onChange={setMStart} label="Hora" />
             </label>
           </div>
           <div className="field">
@@ -75,11 +75,11 @@ export function BlockSheet({
           <div className="row2">
             <label className="field">
               <span>Empecé / empiezo</span>
-              <input type="time" value={minToHm(wStart)} onChange={(e) => e.target.value && setWStart(hmToMin(e.target.value))} />
+              <TimeSelect value={wStart} onChange={setWStart} label="Hora" />
             </label>
             <label className="field">
               <span>Terminé / termino</span>
-              <input type="time" value={minToHm(wEnd)} onChange={(e) => e.target.value && setWEnd(hmToMin(e.target.value))} />
+              <TimeSelect value={wEnd} onChange={setWEnd} label="Hora" />
             </label>
           </div>
           <button className="btn primary wide" disabled={wEnd <= wStart} onClick={() => onOverride({ workStart: wStart, workEnd: wEnd, noWork: undefined })}>

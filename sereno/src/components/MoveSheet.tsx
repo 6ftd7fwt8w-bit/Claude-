@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { AppState, Session } from '../types';
 import { freeWindows, sessionsOn } from '../lib/scheduler';
-import { addDays, fmtRelative, hmToMin, minToHm } from '../lib/time';
-import { Sheet } from './ui';
+import { addDays, fmtRelative, minToHm } from '../lib/time';
+import { Sheet, TimeSelect } from './ui';
 
 /** Mover una sesión a mano: elige día y hora (con los huecos libres de ese día como sugerencia). */
 export function MoveSheet({
@@ -43,7 +43,7 @@ export function MoveSheet({
         </label>
         <label className="field">
           <span>Hora</span>
-          <input type="time" value={minToHm(start)} onChange={(e) => e.target.value && setStart(hmToMin(e.target.value))} />
+          <TimeSelect value={start} onChange={setStart} label="Hora" />
         </label>
       </div>
       <div className="field">

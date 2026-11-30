@@ -5,9 +5,9 @@ import { gapCandidates, type Interval, type NewTaskInput } from '../lib/schedule
 import type { AppState } from '../types';
 import { detectCategory } from '../lib/parse';
 import { HOBBY_SUGGESTIONS } from '../lib/suggestions';
-import { fmtDuration, fmtLong, fmtRelative, hmToMin, minToHm } from '../lib/time';
+import { fmtDuration, fmtLong, fmtRelative, minToHm } from '../lib/time';
 import { currentCtx } from '../store';
-import { CategoryPicker, DurationPicker, Sheet } from './ui';
+import { CategoryPicker, DurationPicker, Sheet, TimeSelect } from './ui';
 import { CatIcon, CatMark } from './Icons';
 
 /** Tocar una hora de la agenda: añadir algo justo ahí (una cita, un paseo durante una reunión…) */
@@ -48,7 +48,7 @@ export function AddAtSheet({
       <div className="row2">
         <label className="field">
           <span>Hora</span>
-          <input type="time" value={minToHm(start)} onChange={(e) => e.target.value && setStart(hmToMin(e.target.value))} />
+          <TimeSelect value={start} onChange={setStart} label="Hora" />
         </label>
       </div>
       <div className="field">

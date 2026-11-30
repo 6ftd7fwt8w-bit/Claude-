@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { CATEGORIES, type CategoryId } from '../types';
-import { hmToMin, minToHm } from '../lib/time';
+import { minToHm } from '../lib/time';
 import { CatMark, Icon } from './Icons';
 
 export function Sheet({ title, onClose, children }: { title?: string; onClose: () => void; children: ReactNode }) {
@@ -49,23 +50,132 @@ export function TimeInput({ label, value, onChange, from, nextDay }: { label: st
 }
 
 /**
- * Hora en formato 24 h, de 15 en 15, legible en cualquier móvil.
- * `from` decide por dónde empieza la lista: para acostarse empieza a las 18:00 y sigue
- * por la madrugada (00:00, 01:00, 03:00…), así los horarios raros también caben.
+ * Elegir hora como en la alarma del iPhone: tocas la hora y salen dos ruedas
+ * (horas y minutos) que giras con el dedo. Las horas dan la vuelta (23 → 00 → 01),
+ * así acostarse a la 01:00 está a un gesto.
  */
 export function TimeSelect({ value, onChange, label, from = 0, nextDay }: { value: number; onChange: (m: number) => void; label: string; from?: number; nextDay?: string }) {
-  const key = (m: number) => (m - from + 1440) % 1440;
-  const base = Array.from({ length: 96 }, (_, i) => (from + i * 15) % 1440);
-  const opts = (base.includes(value) ? base : [...base, value]).sort((a, b) => key(a) - key(b));
+  const [open, setOpen] = useState(false);
+  const late = from > 0 && value < from && value < 8 * 60 && nextDay;
   return (
-    <select className="time-select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      {opts.map((m) => (
-        <option key={m} value={m}>
-          {minToHm(m)}
-          {from > 0 && m < from && m < 8 * 60 && nextDay ? ` ${nextDay}` : ''}
-        </option>
+    <>
+      <button
+        type="button"
+        className="time-select"
+        aria-label={`${label}: ${minToHm(value)}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        {minToHm(value)}
+        {late && <small className="ts-late"> {nextDay}</small>}
+      </button>
+      {open &&
+        createPortal(
+          <TimeWheels
+            title={label}
+            value={value}
+            onClose={() => setOpen(false)}
+            onPick={(m) => {
+              setOpen(false);
+              if (m !== value) onChange(m);
+            }}
+          />,
+          document.body,
+        )}
+    </>
+  );
+}
+
+const ROW = 44;
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+
+function TimeWheels({ title, value, onPick, onClose }: { title: string; value: number; onPick: (m: number) => void; onClose: () => void }) {
+  const [h, setH] = useState(Math.floor(value / 60) % 24);
+  const [m, setM] = useState(Math.round((value % 60) / 5) * 5 >= 60 ? 55 : Math.round((value % 60) / 5) * 5);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  return (
+    <div className="wheel-overlay" onClick={(e) => (e.stopPropagation(), onClose())} role="dialog" aria-label={title}>
+      <div className="wheel-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="wheel-head">
+          <button type="button" className="wheel-cancel" onClick={onClose}>
+            Cancelar
+          </button>
+          <strong>{title}</strong>
+          <button type="button" className="wheel-ok" onClick={() => onPick(h * 60 + m)}>
+            Listo
+          </button>
+        </div>
+        <div className="wheels">
+          <span className="wheel-band" aria-hidden="true" />
+          <Wheel items={HOURS} value={h} onChange={setH} loop label="Horas" />
+          <span className="wheel-colon">:</span>
+          <Wheel items={MINUTES} value={m} onChange={setM} loop label="Minutos" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Una rueda con imán (scroll-snap). Si `loop`, la lista se repite y se recoloca sola en el centro. */
+function Wheel({ items, value, onChange, loop, label }: { items: number[]; value: number; onChange: (v: number) => void; loop?: boolean; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const copies = loop ? 7 : 1;
+  const mid = Math.floor(copies / 2) * items.length;
+  const list = Array.from({ length: copies * items.length }, (_, i) => items[i % items.length]);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const [active, setActive] = useState(mid + Math.max(0, items.indexOf(value)));
+
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = (mid + Math.max(0, items.indexOf(value))) * ROW;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onScroll = () => {
+    const el = ref.current;
+    if (!el) return;
+    const idx = Math.round(el.scrollTop / ROW);
+    setActive(idx);
+    onChange(list[Math.max(0, Math.min(list.length - 1, idx))]);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      // al parar, si nos hemos alejado mucho del centro, volvemos a la copia del medio (sin que se note)
+      if (!loop || !ref.current) return;
+      const i = Math.round(ref.current.scrollTop / ROW);
+      const centered = mid + (i % items.length);
+      if (Math.abs(centered - i) >= items.length) {
+        ref.current.scrollTop = centered * ROW;
+        setActive(centered);
+      }
+    }, 160);
+  };
+
+  return (
+    <div className="wheel" ref={ref} onScroll={onScroll} role="listbox" aria-label={label}>
+      <div style={{ height: ROW * 2 }} />
+      {list.map((v, i) => (
+        <button
+          type="button"
+          key={i}
+          role="option"
+          aria-selected={i === active}
+          className={`wheel-item ${i === active ? 'on' : Math.abs(i - active) === 1 ? 'near' : ''}`}
+          onClick={() => ref.current?.scrollTo({ top: i * ROW, behavior: 'smooth' })}
+        >
+          {String(v).padStart(2, '0')}
+        </button>
       ))}
-    </select>
+      <div style={{ height: ROW * 2 }} />
+    </div>
   );
 }
 
@@ -362,11 +472,10 @@ export function TimeMode({
         </button>
       </div>
       {mode !== 'hueco' && (
-        <input
-          type="time"
-          aria-label={mode === 'fija' ? 'Hora fija' : 'A partir de'}
-          value={minToHm(value ?? 0)}
-          onChange={(e) => e.target.value && onChange(mode === 'fija' ? { fixed: hmToMin(e.target.value) } : { after: hmToMin(e.target.value) })}
+        <TimeSelect
+          label={mode === 'fija' ? 'Hora fija' : 'A partir de'}
+          value={value ?? 0}
+          onChange={(m) => onChange(mode === 'fija' ? { fixed: m } : { after: m })}
         />
       )}
     </div>

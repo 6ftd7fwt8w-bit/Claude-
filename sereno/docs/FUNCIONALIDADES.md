@@ -386,6 +386,7 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Encuesta inicial: todo lo añadido se puede tocar y cambiar (nombre de las obligaciones, retos con «Guardar cambios», banalidades) |
 | ✅ | **Añadir** a pantalla completa: escribes como hablas y te digo si es **Una vez** (cita médica, recado), **Se repite** (días con círculos o N veces por semana/mes) o **Proyecto** (horas en total, fecha y sesiones). Todo arriba y ajustado a lo visible, para que el teclado del iPhone no tape nada |
 | ✅ | El bonsái: «Tu bonsái es el reflejo de tu calidad de vida» sale plegado |
+| ✅ | **Elegir la hora como en la alarma del iPhone**: tocas la hora y salen dos ruedas (horas y minutos de 5 en 5) que giran sin fin (23 → 00 → 01). En todas partes: encuesta, añadir, mover, pausas, comida y trabajo |
 
 ---
 

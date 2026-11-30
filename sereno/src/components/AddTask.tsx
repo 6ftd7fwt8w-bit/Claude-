@@ -4,8 +4,8 @@ import { catById } from '../types';
 import type { NewTaskInput, TaskPatch } from '../lib/scheduler';
 import { parseQuick } from '../lib/parse';
 import { TIME_OF_DAY_LABEL } from '../lib/suggestions';
-import { addDays, fmtDuration, fmtShort, hmToMin, minToHm, todayKey } from '../lib/time';
-import { CategoryPicker, DayPicker, daysFrom, DurationPicker, NumberChips, Sheet, TimeMode } from './ui';
+import { addDays, fmtDuration, fmtShort, minToHm, todayKey } from '../lib/time';
+import { CategoryPicker, DayPicker, daysFrom, DurationPicker, NumberChips, Sheet, TimeMode, TimeSelect } from './ui';
 import { FreqTabs, type Freq } from './RecurringEditor';
 
 type Mode = TaskKind | 'cotidiana';
@@ -234,7 +234,7 @@ export function AddTask({
           </label>
           <label className="field">
             <span>Hora</span>
-            <input type="time" value={minToHm(start)} onChange={(ev) => ev.target.value && setStart(hmToMin(ev.target.value))} />
+            <TimeSelect value={start} onChange={setStart} label="Hora" />
           </label>
         </div>
       )}

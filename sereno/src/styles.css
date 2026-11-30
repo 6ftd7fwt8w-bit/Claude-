@@ -9112,3 +9112,118 @@ button.persona-mini .grow {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
+
+/* ================================================================ v22 · hora como la alarma del iPhone */
+button.time-select {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.time-select .ts-late {
+  font-size: 0.55em;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.wheel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(20, 28, 40, 0.42);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: fadeOnly 0.18s ease;
+}
+.wheel-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--surface);
+  border-radius: 26px 26px 0 0;
+  padding: 6px 16px calc(22px + env(safe-area-inset-bottom));
+  animation: up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.wheel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 2px 6px;
+}
+.wheel-head strong {
+  font-size: 0.95rem;
+  color: var(--ink-2);
+}
+.wheel-cancel,
+.wheel-ok {
+  border: 0;
+  background: none;
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 8px 6px;
+  color: var(--ink-3);
+}
+.wheel-ok {
+  color: var(--accent);
+  font-weight: 800;
+}
+.wheels {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  height: 220px;
+  margin-top: 4px;
+}
+.wheel-band {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 88px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  pointer-events: none;
+}
+.wheel {
+  position: relative;
+  width: 92px;
+  height: 220px;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+.wheel-item {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border: 0;
+  background: none;
+  scroll-snap-align: center;
+  font-size: 1.45rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  opacity: 0.55;
+  transition: color 0.12s, opacity 0.12s, transform 0.12s;
+}
+.wheel-item.near {
+  opacity: 0.8;
+}
+.wheel-item.on {
+  color: var(--ink);
+  opacity: 1;
+  font-weight: 700;
+  font-size: 1.6rem;
+}
+.wheel-colon {
+  position: relative;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--ink);
+}
