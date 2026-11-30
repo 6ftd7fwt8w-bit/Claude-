@@ -26,12 +26,12 @@ import {
   type NewTaskInput,
 } from './lib/scheduler';
 import { randomDonePhrase } from './lib/phrases';
-import { buy, claimAchievements, writeJournal } from './lib/rewards';
+import { buy, claimAchievements } from './lib/rewards';
 import { applyValues, pruneValueBlocks } from './lib/values';
 import { icsToEvents } from './lib/ics';
 import { guessCategory, learnCategory } from './lib/parse';
 import type { Tip } from './lib/tips';
-import { todayKey } from './lib/time';
+import { nowMinutes, todayKey } from './lib/time';
 import {
   isNative,
   onOpenUrl,
@@ -68,8 +68,9 @@ import { BonsaiView } from './components/BonsaiView';
 import { SettingsView } from './components/SettingsView';
 import { AddTask, type AddPreset } from './components/AddTask';
 import { MoveSheet } from './components/MoveSheet';
-import { Breathe, Celebration, Confirm, Sheet, Toast } from './components/ui';
-import { postponeWithProgress } from './lib/kinds';
+import { Breathe, Celebration, Confirm, Toast } from './components/ui';
+import { logProgress, postponeWithProgress } from './lib/kinds';
+import { TimeSpentSheet, type SpentMode } from './components/TimeSpent';
 
 type Tab = 'hoy' | 'calendario' | 'proyectos' | 'bonsai' | 'ajustes';
 type Modal = null | 'add' | 'capture' | 'energy' | 'breathe' | 'settings' | 'mind';
@@ -98,7 +99,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [capture, setCapture] = useState<{ text?: string; date?: string }>({});
   const [quiz, setQuiz] = useState(false);
-  const [progressAsk, setProgressAsk] = useState<Session | null>(null);
+  const [spent, setSpent] = useState<{ s: Session; mode: SpentMode } | null>(null);
   const [sub, setSub] = useState<YouSub | null>(null);
   const [celebration, setCelebration] = useState<{ text: string; sub?: string } | null>(null);
   const [question, setQuestion] = useState<{ text: string; yes: string; onYes: () => void } | null>(null);
@@ -154,7 +155,6 @@ export default function App() {
       setCapture({});
       setModal('capture');
     }
-    if (a === 'breathe') setModal('breathe');
     if (a === 'energy') setModal('energy');
     if (a === 'today') setTab('hoy');
     if (a === 'bonsai') setTab('bonsai');
@@ -205,7 +205,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // acciones rápidas del icono (web): ?action=add | breathe | energy
+  // acciones rápidas del icono (web): ?action=add | energy
   useEffect(() => {
     const a = new URLSearchParams(location.search).get('action');
     if (!a || !state.profile) return;
@@ -252,17 +252,40 @@ export default function App() {
     });
   };
 
-  const complete = (s: Session) => {
+  const taskOf = (s: Session) => state.tasks.find((x) => x.id === s.taskId);
+  /** a las obligaciones, eventos y rutinas no les preguntamos el tiempo: se hacen y punto */
+  const asksTime = (s: Session) => {
+    const t = taskOf(s);
+    return !!t && t.kind !== 'evento' && t.role !== 'obligacion' && !t.routine && !t.source;
+  };
+  const started = (s: Session) => s.date < today || (s.date === today && s.start <= nowMinutes());
+  const celebrate = (msg?: string) => {
     tapFeedback();
-    const msg = act((st) => completeSession(st, s.id));
     const big = msg?.startsWith('✦');
     setCelebration({ text: big ? msg! : randomDonePhrase(), sub: big ? undefined : msg });
   };
+  /** marcar hecho tal cual (lo previsto) */
+  const doComplete = (s: Session) => celebrate(act((st) => completeSession(st, s.id)));
+  /** desde el check o el «Hecho» rápido: te pregunto cuánto le dedicaste */
+  const complete = (s: Session) => (asksTime(s) ? setSpent({ s, mode: 'done' }) : doComplete(s));
   const undo = (s: Session) => act((st) => uncompleteSession(st, s.id));
   const postpone = (s: Session) => {
-    const t = state.tasks.find((x) => x.id === s.taskId);
-    if (t?.kind === 'flexible') setProgressAsk(s);
+    if (asksTime(s) && started(s)) setSpent({ s, mode: 'later' });
     else say(act((st, ctx) => postponeWithProgress(st, s.id, 0, ctx)));
+  };
+  const move = (s: Session) => (asksTime(s) && started(s) ? setSpent({ s, mode: 'move' }) : setMoving(s));
+  const pickSpent = (minutes: number) => {
+    if (!spent) return;
+    const { s, mode } = spent;
+    setSpent(null);
+    if (mode === 'done' && minutes === s.duration) return doComplete(s);
+    if (minutes <= 0) {
+      if (mode === 'move') return setMoving(s);
+      return say(act((st, ctx) => postponeWithProgress(st, s.id, 0, ctx)));
+    }
+    const msg = act((st, ctx) => logProgress(st, s.id, minutes, ctx));
+    if (mode === 'done' || mode === 'part') celebrate(msg);
+    else say(msg);
   };
   const archive = (t: Task) => {
     ask(`¿Eliminar «${t.title}»? Lo que ya hiciste se queda en tu bonsái.`, 'Sí, eliminar', () => {
@@ -271,7 +294,6 @@ export default function App() {
     });
   };
   const onTip = (t: Tip) => {
-    if (t.action === 'breathe') setModal('breathe');
     if (t.action === 'add-social' || t.action === 'add-bienestar') {
       setPreset(
         t.action === 'add-social'
@@ -337,11 +359,9 @@ export default function App() {
             onUndo={undo}
             onPostpone={postpone}
             onMove={setMoving}
-            onJournal={(text) => say(act((st, ctx) => writeJournal(st, ctx.today, text)))}
             onEnergy={() => setModal('energy')}
             onPull={() => say(act((st, ctx) => pullForward(st, ctx)))}
             onTipAction={onTip}
-            onBreathe={() => setModal('breathe')}
             onRecharge={(id) => say(act((st, ctx) => addRechargeBefore(st, id, ctx)))}
             onOpenMind={() => setModal('mind')}
             onTap={setActing}
@@ -394,7 +414,7 @@ export default function App() {
             onAdd={() => openAction('add')}
           />
         )}
-        {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} />}
+        {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} onBreathe={() => setModal('breathe')} />}
         {tab === 'ajustes' && sub === 'valores' && (
           <button className="back-btn" onClick={() => setSub(null)}>
             ‹ Ajustes
@@ -520,10 +540,11 @@ export default function App() {
           session={state.sessions.find((x) => x.id === acting.id) ?? acting}
           today={today}
           onClose={() => setActing(undefined)}
-          onComplete={complete}
+          onComplete={doComplete}
           onUndo={undo}
-          onMove={setMoving}
+          onMove={move}
           onPostpone={postpone}
+          onPart={(x) => setSpent({ s: x, mode: 'part' })}
           onMoveTo={(x, start) => say(act((st, ctx) => moveSession(st, x.id, x.date, start, ctx)))}
           onMoveAfter={(x, afterId) => say(act((st, ctx) => moveAfter(st, x.id, afterId, ctx)))}
           onDuration={(x, min) => say(act((st, ctx) => setSessionDuration(st, x.id, min, ctx)))}
@@ -534,7 +555,6 @@ export default function App() {
               return editTask(st, taskId, { steps: (t?.steps ?? []).map((x) => (x.id === stepId ? { ...x, done: !x.done } : x)) }, ctx).state;
             })
           }
-          onPrepare={() => setModal('breathe')}
           onDelete={() => {
             const t = state.tasks.find((x) => x.id === acting.taskId);
             if (t) archive(t);
@@ -664,38 +684,25 @@ export default function App() {
           }}
         />
       )}
-      {modal === 'breathe' && <Breathe onClose={() => setModal(null)} />}
-      {progressAsk && (
-        <Sheet title="¿Has avanzado algo?" onClose={() => setProgressAsk(null)}>
-          <p className="muted">Lo que hayas hecho cuenta, aunque sea poco. Lo que falte lo recoloco otro día.</p>
-          <div className="progress-ask">
-            {(
-              [
-                [0, 'Nada, hoy no ha podido ser'],
-                [0.25, 'Un poquito'],
-                [0.5, 'La mitad'],
-                [0.75, 'Casi todo'],
-              ] as [number, string][]
-            ).map(([f, l]) => (
-              <button
-                key={l}
-                className={`quiz-option ${f ? 'with-bar' : ''}`}
-                onClick={() => {
-                  const id = progressAsk.id;
-                  setProgressAsk(null);
-                  say(act((st, ctx) => postponeWithProgress(st, id, f, ctx)));
-                }}
-              >
-                {l}
-                {f > 0 && (
-                  <span className="pa-bar">
-                    <span style={{ width: `${f * 100}%` }} />
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+      {modal === 'breathe' && (
+        <Breathe
+          onClose={(earned) => {
+            setModal(null);
+            if (earned) {
+              act((st) => ({ ...st, drops: st.drops + 1 }));
+              setCelebration({ text: '+1 gota para tu bonsái', sub: 'Cinco minutos para ti. Así se riega un bonsái.' });
+            }
+          }}
+        />
+      )}
+      {spent && (
+        <TimeSpentSheet
+          state={state}
+          session={state.sessions.find((x) => x.id === spent.s.id) ?? spent.s}
+          mode={spent.mode}
+          onPick={pickSpent}
+          onClose={() => setSpent(null)}
+        />
       )}
       {quiz && <ProfileQuiz name={state.profile.name} onDone={finishQuiz} onClose={() => setQuiz(false)} />}
       {!state.seenTour && !quiz && modal === null && tab === 'hoy' && !celebration && <Tour onClose={() => rawAct((s) => ({ ...s, seenTour: true }))} />}

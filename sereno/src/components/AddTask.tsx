@@ -5,7 +5,7 @@ import type { NewTaskInput, TaskPatch } from '../lib/scheduler';
 import { parseQuick } from '../lib/parse';
 import { TIME_OF_DAY_LABEL } from '../lib/suggestions';
 import { addDays, fmtDuration, fmtShort, hmToMin, minToHm, todayKey } from '../lib/time';
-import { CategoryPicker, DayPicker, DurationPicker, NumberChips, Sheet, TimeMode } from './ui';
+import { CategoryPicker, DayPicker, daysFrom, DurationPicker, NumberChips, Sheet, TimeMode } from './ui';
 import { FreqTabs, type Freq } from './RecurringEditor';
 
 type Mode = TaskKind | 'cotidiana';
@@ -50,7 +50,9 @@ export function AddTask({
   const [days, setDays] = useState<number[]>(e?.days ?? []);
   const [fixed, setFixed] = useState<number | undefined>(e?.fixedStart);
   const [after, setAfter] = useState<number | undefined>(e?.after);
-  const [dayType, setDayType] = useState<DayType>(e?.dayType ?? 'any');
+  const [dayType] = useState<DayType>(e?.dayType ?? 'any');
+  const [flexDays, setFlexDays] = useState<number[]>(e?.kind === 'flexible' ? daysFrom(e.days, e.dayType) : []);
+  const flexAllowed = flexDays.length && flexDays.length < 7 ? flexDays : null;
   const [notes, setNotes] = useState(e?.notes ?? '');
   const [freq, setFreq] = useState<Freq>(e?.timesPerMonth ? 'mes' : e?.days?.length ? 'dias' : 'semana');
   const [perMonth, setPerMonth] = useState(e?.timesPerMonth ?? 2);
@@ -119,11 +121,11 @@ export function AddTask({
         start,
         timesPerWeek: byDays && days.length ? days.length : times,
         timeOfDay,
-        days: kind === 'habito' ? (byDays && days.length ? days : null) : undefined,
+        days: kind === 'habito' ? (byDays && days.length ? days : null) : kind === 'flexible' ? flexAllowed : undefined,
         timesPerMonth: kind === 'habito' ? (freq === 'mes' ? perMonth : null) : undefined,
         fixedStart: kind !== 'evento' ? (fixed ?? null) : undefined,
         after: kind !== 'evento' ? (after ?? null) : undefined,
-        dayType,
+        dayType: kind === 'flexible' ? 'any' : dayType,
         notes,
       });
       return;
@@ -138,11 +140,11 @@ export function AddTask({
       date,
       start,
       timesPerWeek: byDays && days.length ? days.length : times,
-      days: byDays && days.length ? days : undefined,
+      days: kind === 'flexible' ? (flexAllowed ?? undefined) : byDays && days.length ? days : undefined,
       timesPerMonth: freq === 'mes' ? perMonth : undefined,
       fixedStart: kind !== 'evento' ? fixed : undefined,
       after: kind !== 'evento' ? after : undefined,
-      dayType,
+      dayType: kind === 'flexible' ? 'any' : dayType,
       notes,
       routine: mode === 'cotidiana',
       timeOfDay,
@@ -285,22 +287,12 @@ export function AddTask({
               }}
             />
           </div>
-          <div className="field">
-            <span>¿Qué días?</span>
-            <div className="chips">
-              {(
-                [
-                  ['any', 'Cualquier día'],
-                  ['weekdays', 'Entre semana'],
-                  ['weekends', 'Fines de semana'],
-                ] as [DayType, string][]
-              ).map(([v, l]) => (
-                <button key={v} type="button" className={`chip ${dayType === v ? 'on' : ''}`} onClick={() => setDayType(v)}>
-                  {l}
-                </button>
-              ))}
+          {kind === 'flexible' && (
+            <div className="field">
+              <span>¿Qué días? <small className="muted">(ninguno marcado = cualquiera)</small></span>
+              <DayPicker value={flexDays} onChange={setFlexDays} />
             </div>
-          </div>
+          )}
         </>
       )}
       <label className="field">

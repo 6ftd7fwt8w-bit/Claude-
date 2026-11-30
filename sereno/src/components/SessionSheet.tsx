@@ -5,7 +5,7 @@ import { sessionsOn, stepsPlan } from '../lib/scheduler';
 import { fmtDuration, fmtLong, minToHm } from '../lib/time';
 import { sessionLabel } from './TodayView';
 import { Sheet } from './ui';
-import { CatIcon, CatMark } from './Icons';
+import { CatIcon, CatMark, Icon } from './Icons';
 
 /** Al tocar un bloque de la agenda: todo lo que se puede hacer con él. */
 export function SessionSheet({
@@ -19,7 +19,7 @@ export function SessionSheet({
   onMoveTo,
   onMoveAfter,
   onPostpone,
-  onPrepare,
+  onPart,
   onEdit,
   onDuration,
   onNote,
@@ -36,7 +36,7 @@ export function SessionSheet({
   onMoveTo: (s: Session, start: number) => void;
   onMoveAfter: (s: Session, afterId: string) => void;
   onPostpone: (s: Session) => void;
-  onPrepare: () => void;
+  onPart: (s: Session) => void;
   onEdit: () => void;
   onDuration: (s: Session, minutes: number) => void;
   onNote: (s: Session, note: string) => void;
@@ -72,11 +72,53 @@ export function SessionSheet({
           </p>
           <p className="muted small">{sessionLabel(state, session)}</p>
         </div>
+        {task && (
+          <button className="ss-edit" onClick={act(onEdit)}>
+            <Icon name="note" size={16} /> Editar
+          </button>
+        )}
       </div>
 
-      {canChange && (
+      {done ? (
+        <div className="ss-done-badge">
+          <Icon name="check" size={18} /> Hecha · {fmtDuration(session.duration)}
+          <button className="link" onClick={act(() => onUndo(session))}>
+            Deshacer
+          </button>
+        </div>
+      ) : (
+        session.date <= today && (
+          <div className="ss-big">
+            <button
+              className="ss-big-done"
+              onClick={() => {
+                if (note !== (session.note ?? '')) onNote(session, note);
+                if (minutes !== session.duration) onDuration(session, minutes);
+                onClose();
+                onComplete({ ...session, duration: minutes });
+              }}
+            >
+              <Icon name="check" size={26} />
+              <span>Hecho</span>
+            </button>
+            <button
+              className="ss-big-part"
+              onClick={() => {
+                if (note !== (session.note ?? '')) onNote(session, note);
+                onClose();
+                onPart(session);
+              }}
+            >
+              <span className="ss-half" aria-hidden="true" />
+              <span>Hice una parte</span>
+            </button>
+          </div>
+        )
+      )}
+
+      {canChange && !done && (
         <div className="ss-row">
-          <span className="ss-label">◷ {done ? 'Le dediqué' : 'Hoy le dedico'}</span>
+          <span className="ss-label">◷ Duración prevista</span>
           <div className="stepper">
             <button aria-label="15 minutos menos" onClick={() => setMinutes((m) => Math.max(5, m - 15))}>
               −
@@ -113,30 +155,6 @@ export function SessionSheet({
       </label>
 
       <div className="ss-actions">
-        {done ? (
-          <button className="btn soft" onClick={act(() => onUndo(session))}>
-            ↩︎ Marcar como pendiente
-          </button>
-        ) : (
-          session.date <= today && (
-            <button
-              className="btn primary"
-              onClick={() => {
-                if (note !== (session.note ?? '')) onNote(session, note);
-                if (minutes !== session.duration) onDuration(session, minutes);
-                onClose();
-                onComplete({ ...session, duration: minutes });
-              }}
-            >
-              ✓ Hecho{minutes !== session.duration ? ` (${fmtDuration(minutes)})` : ''}
-            </button>
-          )
-        )}
-        {!done && focus && (
-          <button className="btn soft" onClick={act(onPrepare)}>
-            ○ Prepárate (respirar 1 min)
-          </button>
-        )}
         {!done && session.date >= today && (
           <>
             <div className="ss-move">
@@ -171,8 +189,8 @@ export function SessionSheet({
           </>
         )}
         {task && (
-          <button className="btn ghost" onClick={act(onEdit)}>
-            ✎ Editar la tarea{task.kind === 'flexible' ? ', sus notas y pasos' : ''}
+          <button className="btn soft" onClick={act(onEdit)}>
+            ✎ Editar la tarea{task.kind === 'flexible' ? ' (notas, pasos, horas)' : ' (días, hora, duración)'}
           </button>
         )}
         {task && (

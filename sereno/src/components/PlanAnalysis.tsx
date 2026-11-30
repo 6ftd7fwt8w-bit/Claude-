@@ -88,7 +88,7 @@ export function PlanAnalysisView({
               <input type="checkbox" checked={addRecharge} onChange={(e) => setAddRecharge(e.target.checked)} />
               <span>
                 <strong>Recomendado: 10 min de recarga, 5 días a la semana</strong>
-                <small>Respirar o un paseo corto. Con la mente descansada, el foco y las ideas llegan mejor.</small>
+                <small>Un paseo corto o un rato sin pantallas. Con la mente descansada, el foco y las ideas llegan mejor.</small>
               </span>
             </label>
           )}

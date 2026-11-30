@@ -1,10 +1,10 @@
 import { useState, type CSSProperties } from 'react';
 import type { AppState, Task } from '../types';
-import { catById, taskColor, type DayType, type Step } from '../types';
+import { catById, taskColor, type Step } from '../types';
 import { projectStatus, stepsPlan, uid, type ConflictFix, type TaskPatch } from '../lib/scheduler';
 import { ConflictBox } from './ConflictBox';
 import { fmtDuration, fmtRelative, fmtShort, minToHm } from '../lib/time';
-import { DurationPicker, Sheet } from './ui';
+import { DayPicker, daysFrom, DurationPicker, Sheet } from './ui';
 import { CatMark } from './Icons';
 
 const MILESTONES = [
@@ -184,20 +184,11 @@ export function ProjectSheet({
             </div>
           )}
           <div className="field">
-            <span>¿Qué días?</span>
-            <div className="chips">
-              {(
-                [
-                  ['any', 'Cualquier día'],
-                  ['weekdays', 'Entre semana'],
-                  ['weekends', 'Fines de semana'],
-                ] as [DayType, string][]
-              ).map(([v, l]) => (
-                <button key={v} className={`chip ${(task.dayType ?? 'any') === v ? 'on' : ''}`} onClick={() => onPatch(task.id, { dayType: v })}>
-                  {l}
-                </button>
-              ))}
-            </div>
+            <span>¿Qué días? <small className="muted">(ninguno marcado = cualquiera)</small></span>
+            <DayPicker
+              value={daysFrom(task.days, task.dayType)}
+              onChange={(days) => onPatch(task.id, { days: days.length && days.length < 7 ? days : null, dayType: 'any' })}
+            />
           </div>
         </div>
 

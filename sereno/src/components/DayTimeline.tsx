@@ -21,7 +21,6 @@ const BLOCK_COLOR: Record<Block['kind'], string> = {
 
 const COMBO_TEXT: Record<CoachRuleId, string> = {
   mover: 'Combinación: te activas y luego te concentras',
-  respirar: 'Combinación: calma antes del foco',
   paseo: 'Combinación: foco y después naturaleza',
   crear: 'Combinación: caminar suelta las ideas',
   siesta: '',

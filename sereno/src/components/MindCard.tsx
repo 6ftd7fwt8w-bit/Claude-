@@ -78,7 +78,7 @@ export function MindCard({
         <div className="mind-reco">
           <p>
             ○ Antes de <strong>«{m.focusWithoutRecharge.title}»</strong> ({minToHm(m.focusWithoutRecharge.start)}), unos minutos de
-            respiración o un paseo corto te ayudarán a concentrarte y a tener mejores ideas.
+            un paseo corto o un rato sin pantallas te ayudarán a concentrarte y a tener mejores ideas.
           </p>
           <button className="btn primary" onClick={() => onRecharge(m.focusWithoutRecharge!.sessionId)}>
             Añadir 10 min de recarga
@@ -128,7 +128,7 @@ export function MindSheet({
           <div className="mind-reco">
             <p>
               ○ Antes de <strong>«{m.focusWithoutRecharge.title}»</strong> ({minToHm(m.focusWithoutRecharge.start)}), unos minutos de
-              respiración o un paseo corto te ayudarán a concentrarte y a tener mejores ideas.
+              un paseo corto o un rato sin pantallas te ayudarán a concentrarte y a tener mejores ideas.
             </p>
             <button
               className="btn primary"

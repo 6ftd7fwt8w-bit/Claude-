@@ -150,7 +150,7 @@ export function ProfileFields({ p, set, step }: { p: Profile; set: (patch: Parti
   if (step === 'noche')
     return (
       <>
-        <TimeInput label="¿A qué hora te acuestas?" value={p.bed} onChange={(bed) => set({ bed })} />
+        <TimeInput label="¿A qué hora te acuestas?" value={p.bed} onChange={(bed) => set({ bed })} from={18 * 60} nextDay="(madrugada)" />
         <div className="field">
           <span>¿Cuánto tiempo necesitas para desconectar antes de dormir?</span>
           <DurationPicker value={p.relaxMinutes} onChange={(relaxMinutes) => set({ relaxMinutes })} options={[30, 45, 60, 90, 120, 150, 180, 240]} />
@@ -649,7 +649,7 @@ export function Onboarding({
                   <Icon name="moon" size={22} />
                 </span>
                 <div className="grow">
-                  <TimeInput label="Me acuesto" value={p.bed} onChange={(bed) => set({ bed })} />
+                  <TimeInput label="Me acuesto" value={p.bed} onChange={(bed) => set({ bed })} from={18 * 60} nextDay="(madrugada)" />
                   <div className="field mini">
                     <span>Antes, para desconectar (tiempo protegido)</span>
                     <DurationPicker value={p.relaxMinutes} onChange={(relaxMinutes) => set({ relaxMinutes })} options={[30, 60, 90, 120, 180]} />

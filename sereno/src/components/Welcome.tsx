@@ -3,9 +3,10 @@ import { DEFAULT_PROFILE, catById, type AppState, type CategoryId, type Profile 
 import type { NewTaskInput } from '../lib/scheduler';
 import { detectCategory, parseQuick } from '../lib/parse';
 import { buildPlan, dutyTasks, isWorkDuty, profileWithDuties, type Duty } from '../lib/onboard';
-import { addDays, fmtDuration, fmtShort, minToHm, nowMinutes, todayKey, weekStart } from '../lib/time';
+import { addDays, fmtDuration, fmtShort, nowMinutes, todayKey, weekStart } from '../lib/time';
 import { currentCtx } from '../store';
 import { CatIcon, Icon } from './Icons';
+import { DayPicker, TimeSelect } from './ui';
 import { ColorLegend, WeekGrid } from './WeekGrid';
 import { DayTimeline } from './DayTimeline';
 
@@ -17,22 +18,6 @@ const WEEKEND = [6, 0];
 const ALL = [1, 2, 3, 4, 5, 6, 0];
 const RETO_EXAMPLES = ['Apuntarme a nadar', 'Crear una app', 'Montar una maqueta con mi hijo', 'Hacer ejercicio 3 días a la semana', 'Abdominales 2 días por semana'];
 const BANAL_EXAMPLES = ['Hacer puzles', 'Jugar a videojuegos', 'Ver una serie', 'Leer novelas', 'Tocar la guitarra', 'Pintar', 'Quedar con amigos'];
-const same = (a: number[], b: number[]) => a.length === b.length && b.every((x) => a.includes(x));
-
-const TIMES = Array.from({ length: 96 }, (_, i) => i * 15);
-/** Hora en formato 24 h, compacta y legible en cualquier móvil */
-function TimeSelect({ value, onChange, label }: { value: number; onChange: (m: number) => void; label: string }) {
-  const opts = TIMES.includes(value) ? TIMES : [...TIMES, value].sort((a, b) => a - b);
-  return (
-    <select className="time-select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      {opts.map((m) => (
-        <option key={m} value={m}>
-          {minToHm(m)}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 /** «Trabajar de 9 a 18», «Gimnasio los findes a las 10»… → obligación con días y horas */
 function dutyFromText(raw: string): Duty {
@@ -54,6 +39,8 @@ interface Reto {
   times: number;
   minutes: number;
   when: 'any' | 'weekdays' | 'weekends';
+  /** días concretos (0 = domingo … 6 = sábado). Vacío: los elijo yo */
+  days: number[];
   hours: number;
   deadline: string;
   category: CategoryId;
@@ -71,6 +58,7 @@ function retoFromText(raw: string, today: string): Reto {
     times: q.timesPerMonth ?? q.timesPerWeek ?? 2,
     minutes: q.totalMinutes && freq !== 'fecha' && freq !== 'libre' ? q.totalMinutes : 45,
     when: 'any',
+    days: [],
     hours: freq === 'fecha' || freq === 'libre' ? Math.round((q.totalMinutes ?? 20 * 60) / 60) : 20,
     deadline: q.deadline ?? addDays(today, 60),
     category: q.category ?? detectCategory(text) ?? 'proyectos',
@@ -81,14 +69,21 @@ function retoToTask(r: Reto): NewTaskInput {
   const base = { title: r.title, category: r.category, role: 'aspiracion' as const };
   if (r.freq === 'fecha' || r.freq === 'libre')
     return { ...base, kind: 'flexible', totalMinutes: r.hours * 60, sessionMinutes: 60, deadline: r.freq === 'fecha' ? r.deadline : undefined, isProject: true };
-  if (r.freq === 'mes') return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerMonth: r.times, dayType: r.when };
-  return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.freq === 'dia' ? 7 : r.times, dayType: r.when };
+  if (r.freq === 'mes') return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerMonth: r.times, days: r.days.length ? r.days : undefined };
+  if (r.days.length) return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.days.length, days: r.days };
+  return { ...base, kind: 'habito', totalMinutes: r.minutes, timesPerWeek: r.freq === 'dia' ? 7 : r.times };
+}
+
+const DAY_SHORT = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+function daysLabel(days: number[]): string {
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d)).map((d) => DAY_SHORT[d]).join(' ');
 }
 
 function describeReto(r: Reto): string {
   if (r.freq === 'fecha') return `${r.hours} h en total · hasta el ${fmtShort(r.deadline)}`;
   if (r.freq === 'libre') return `${r.hours} h en total · sin prisa`;
-  const when = r.when === 'weekdays' ? ' · entre semana' : r.when === 'weekends' ? ' · findes' : '';
+  const when = r.days.length ? ` · ${daysLabel(r.days)}` : '';
+  if (r.days.length && r.freq !== 'mes') return `${r.days.length === 7 ? 'Cada día' : `${r.days.length}× por semana`} · ${fmtDuration(r.minutes)}${when}`;
   if (r.freq === 'dia') return `Cada día · ${fmtDuration(r.minutes)}${when}`;
   if (r.freq === 'mes') return `${r.times}× al mes · ${fmtDuration(r.minutes)}${when}`;
   return `${r.times}× por semana · ${fmtDuration(r.minutes)}${when}`;
@@ -196,12 +191,12 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
               <label>
                 <Icon name="sunrise" size={22} />
                 <span>Me levanto a las</span>
-                <TimeSelect value={p.wake} onChange={(wake) => setP({ ...p, wake })} label="Me levanto" />
+                <TimeSelect value={p.wake} onChange={(wake) => setP({ ...p, wake })} label="Me levanto" from={3 * 60} />
               </label>
               <label>
                 <Icon name="moon" size={22} />
                 <span>Me acuesto a las</span>
-                <TimeSelect value={p.bed} onChange={(bed) => setP({ ...p, bed })} label="Me acuesto" />
+                <TimeSelect value={p.bed} onChange={(bed) => setP({ ...p, bed })} label="Me acuesto" from={18 * 60} nextDay="(madrugada)" />
               </label>
             </div>
             <h2 className="quiz-title">¿Qué obligaciones tienes?</h2>
@@ -238,29 +233,17 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                   <div key={k} className="duty-line" style={{ '--cat': catById(cat).color } as CSSProperties}>
                     <div className="dl-top">
                       <CatIcon cat={cat} title={d.title} size={30} />
-                      <strong className="grow">{d.title}</strong>
+                      <input className="dl-title grow" value={d.title} aria-label="Nombre de la obligación" onChange={(e) => setDuty(k, { title: e.target.value })} />
                       <button className="dl-x" aria-label={`Quitar ${d.title}`} onClick={() => setDuties((x) => x.filter((_, j) => j !== k))}>
                         ✕
                       </button>
                     </div>
                     <div className="dl-bottom">
-                      <div className="dl-days">
-                        {(
-                          [
-                            ['L–V', WEEKDAYS],
-                            ['Finde', WEEKEND],
-                            ['Todos', ALL],
-                          ] as [string, number[]][]
-                        ).map(([l, v]) => (
-                          <button key={l} className={same(d.days, v) ? 'on' : ''} onClick={() => setDuty(k, { days: v })}>
-                            {l}
-                          </button>
-                        ))}
-                      </div>
+                      <DayPicker value={d.days} onChange={(days) => setDuty(k, { days: days.length ? days : d.days })} />
                       <span className="dl-times">
                         <TimeSelect value={d.start} onChange={(start) => setDuty(k, { start })} label="Desde" />
                         <span>a</span>
-                        <TimeSelect value={d.end} onChange={(end) => setDuty(k, { end })} label="Hasta" />
+                        <TimeSelect value={d.end} onChange={(end) => setDuty(k, { end })} label="Hasta" from={(d.start + 15) % 1440} nextDay="(día sig.)" />
                       </span>
                     </div>
                   </div>
@@ -317,10 +300,15 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                       <Icon name="check" size={14} />
                     </span>
                     <CatIcon cat="aficiones" title={b} size={34} color="#9C6ADE" />
-                    <span className="grow">
-                      <strong>{b}</strong>
-                      <small>Te lo meto en tus ratos libres</small>
-                    </span>
+                    <input
+                      className="grow added-input"
+                      aria-label="Cambiar nombre"
+                      defaultValue={b}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v && v !== b) setBanal((x) => x.map((y) => (y === b ? v : y)));
+                      }}
+                    />
                     <button className="icon-btn" aria-label={`Quitar ${b}`} onClick={() => setBanal((x) => x.filter((y) => y !== b))}>
                       ✕
                     </button>
@@ -424,9 +412,10 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
   const today = todayKey();
   const [d, setD] = useState<Reto | null>(null);
   const [text, setText] = useState('');
+  const [editingAt, setEditingAt] = useState<number | null>(null);
   const write = (t: string) => {
     setText(t);
-    setD(t.trim() ? (old) => (old ? { ...retoFromText(t, today), freq: old.freq, times: old.times, minutes: old.minutes, when: old.when, hours: old.hours, deadline: old.deadline } : retoFromText(t, today)) : null);
+    setD(t.trim() ? (old) => (old ? { ...retoFromText(t, today), freq: old.freq, times: old.times, minutes: old.minutes, when: old.when, days: old.days, hours: old.hours, deadline: old.deadline, title: editingAt != null ? t.trim() : retoFromText(t, today).title } : retoFromText(t, today)) : null);
   };
   const pickExample = (t: string) => {
     setText(t);
@@ -435,9 +424,10 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
   const set = (patch: Partial<Reto>) => setD((x) => (x ? { ...x, ...patch } : x));
   const add = () => {
     if (!d?.title.trim()) return;
-    setRetos((x) => [...x, d]);
+    setRetos((x) => (editingAt != null ? x.map((r, j) => (j === editingAt ? d : r)) : [...x, d]));
     setD(null);
     setText('');
+    setEditingAt(null);
   };
   return (
     <div className="quiz-card">
@@ -493,20 +483,8 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
                   </button>
                 ))}
               </div>
-              <p className="reto-q">¿Qué días?</p>
-              <div className="chips">
-                {(
-                  [
-                    ['any', 'Me da igual'],
-                    ['weekdays', 'Entre semana'],
-                    ['weekends', 'Findes'],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button key={v} className={`chip ${d.when === v ? 'on' : ''}`} onClick={() => set({ when: v })}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <p className="reto-q">¿Qué días? {d.freq !== 'mes' && <small className="muted">(si no marcas ninguno, elijo yo los mejores)</small>}</p>
+              <DayPicker value={d.days} onChange={(days) => set({ days, times: days.length && d.freq === 'semana' ? days.length : d.times, freq: days.length === 7 ? 'dia' : d.freq === 'dia' && days.length ? 'semana' : d.freq })} />
             </>
           )}
           {(d.freq === 'fecha' || d.freq === 'libre') && (
@@ -528,28 +506,46 @@ function Retos({ retos, setRetos }: { retos: Reto[]; setRetos: (f: (r: Reto[]) =
             </>
           )}
           <button className="btn primary wide sa-go" onClick={add}>
-            <Icon name="plus" size={20} /> Añadir reto
+            {editingAt != null ? (
+              <>
+                <Icon name="check" size={20} /> Guardar cambios
+              </>
+            ) : (
+              <>
+                <Icon name="plus" size={20} /> Añadir reto
+              </>
+            )}
           </button>
         </div>
       )}
       {retos.length > 0 && (
         <div className="ready-list">
           {retos.map((r, k) => (
-            <span key={r.title + k} className="added-item">
+            <span key={r.title + k} className={`added-item ${editingAt === k ? 'editing' : ''}`}>
               <span className="added-check">
                 <Icon name="check" size={14} />
               </span>
               <CatIcon cat={r.category} title={r.title} size={34} />
-              <span className="grow">
+              <button
+                className="grow added-edit"
+                onClick={() => {
+                  setEditingAt(k);
+                  setD(r);
+                  setText(r.title);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
                 <strong>{r.title}</strong>
-                <small>{describeReto(r)}</small>
-              </span>
+                <small>
+                  {describeReto(r)} · <u>editar</u>
+                </small>
+              </button>
               <button className="icon-btn" aria-label={`Quitar ${r.title}`} onClick={() => setRetos((x) => x.filter((_, j) => j !== k))}>
                 ✕
               </button>
             </span>
           ))}
-          <p className="muted small">¡Así me gusta! ¿Otro? Escríbelo arriba.</p>
+          <p className="muted small">¡Así me gusta! Toca uno para cambiarlo, o escribe otro arriba.</p>
         </div>
       )}
     </div>

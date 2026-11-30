@@ -5,7 +5,6 @@
 import type { AppState, CategoryId, Profile, ValueGoal } from '../types';
 import type { NewTaskInput } from './scheduler';
 import { AFICION_SUGGESTIONS, spreadHobbies, type RecurringSuggestion } from './suggestions';
-import { RECHARGE_TASK } from './mind';
 import { detectCategory, estimateMinutes, parseQuick } from './parse';
 import { addDays, todayKey } from './time';
 import type { IconName } from '../components/Icons';
@@ -497,7 +496,6 @@ export function planFromQuiz(a: QuizAnswers, today = todayKey()): QuizPlan {
 
   // apoyos según dónde cojea
   if (s.foco >= 0.5 || project) tasks.push({ title: 'Moverme / ejercicio', category: 'bienestar', kind: 'habito', totalMinutes: 20, timesPerWeek: 3 });
-  if (s.energia >= 0.5 || s.foco >= 0.5) tasks.push(RECHARGE_TASK);
 
   const profile: Partial<Profile> = {
     ...a.routine,

@@ -68,7 +68,7 @@ export function SettingsView({
       </div>
       <label className="toggle">
         <input type="checkbox" checked={p.autoCoach !== false} onChange={(e) => set({ autoCoach: e.target.checked })} />
-        <span>Coach automático: combina solo mis tareas (moverme antes del foco, respirar, un paseo después…)</span>
+        <span>Coach automático: combina solo mis tareas (moverme antes del foco, un paseo después…)</span>
       </label>
       <label className="toggle">
         <input type="checkbox" checked={p.notifications} onChange={(e) => set({ notifications: e.target.checked })} />

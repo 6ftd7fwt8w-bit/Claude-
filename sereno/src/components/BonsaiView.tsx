@@ -24,7 +24,7 @@ const SLOT_TITLES: Record<Slot, string> = {
   extras: 'Detalles',
 };
 
-export function BonsaiView({ state, today, onBuy }: { state: AppState; today: string; onBuy: (id: string) => void }) {
+export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState; today: string; onBuy: (id: string) => void; onBreathe: () => void }) {
   const [month, setMonth] = useState(monthKey(today));
   const [shop, setShop] = useState(false);
   const eq = state.equipped;
@@ -55,7 +55,22 @@ export function BonsaiView({ state, today, onBuy }: { state: AppState; today: st
         </button>
       </header>
 
-      <details className="card bonsai-about" open={st.leaves.length === 0}>
+      {isCurrent && (
+        <button className="breathe-cta" onClick={onBreathe}>
+          <span className="breathe-cta-ico" aria-hidden="true">
+            <span />
+          </span>
+          <span className="grow">
+            <strong>Respirar 5 minutos</strong>
+            <small>Aguanta los 5 minutos y te llevas una gota</small>
+          </span>
+          <span className="breathe-cta-drop">
+            +1 <Icon name="drop" size={16} />
+          </span>
+        </button>
+      )}
+
+      <details className="card bonsai-about">
         <summary className="h3">Tu bonsái es el reflejo de tu calidad de vida</summary>
         <div className="bonsai-rules">
           <span>

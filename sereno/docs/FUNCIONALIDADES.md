@@ -373,6 +373,20 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Calendario final con dos vistas: semana tipo Outlook y **hoy, hora a hora**, centrado en la hora actual |
 | ✅ | En Calendario → Día: Línea u Horas, y se centra solo en «Ahora» |
 
+## 21. Novedades v21: marcar hecho fácil, tiempo dedicado y añadir sin líos
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Hoy: «Siguientes retos» (la línea de lo que viene) y debajo **«Tu día»** completo en formato calendario tipo Outlook, centrado en la hora actual. Fuera «Antes de dormir» |
+| ✅ | Al tocar una tarea: botones grandes **Hecho** y **Hice una parte**, y **Editar** bien visible arriba. En la semana, lo hecho lleva su ✓ |
+| ✅ | **«¿Cuánto tiempo le has dedicado?»** al marcar algo (lo previsto de un toque, o 10, 15, 20 min…) y **«¿Has podido dedicarle algo?»** al moverlo o aplazarlo si ya había empezado. Lo dedicado suma al progreso y lo que falta (o sobra) se reparte en las próximas sesiones. A obligaciones y eventos no se les pregunta |
+| ✅ | Respirar solo en el Bonsái: «Respirar 5 minutos» con cuenta atrás; si aguantas los 5 min, **+1 gota**. Fuera de fichas, coach, consejos y frases |
+| ✅ | Días siempre como círculos **L M X J V S D** (obligaciones, retos, proyectos y añadir), en vez de «entre semana / findes». Los proyectos ya respetan días concretos |
+| ✅ | Horas para horarios raros: acostarse empieza en las 18:00 y sigue por la madrugada (01:00, 03:00…); los turnos pueden acabar al día siguiente |
+| ✅ | Encuesta inicial: todo lo añadido se puede tocar y cambiar (nombre de las obligaciones, retos con «Guardar cambios», banalidades) |
+| ✅ | **Añadir** a pantalla completa: escribes como hablas y te digo si es **Una vez** (cita médica, recado), **Se repite** (días con círculos o N veces por semana/mes) o **Proyecto** (horas en total, fecha y sesiones). Todo arriba y ajustado a lo visible, para que el teclado del iPhone no tape nada |
+| ✅ | El bonsái: «Tu bonsái es el reflejo de tu calidad de vida» sale plegado |
+
 ---
 
 ## Hoja de ruta técnica

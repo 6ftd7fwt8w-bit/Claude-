@@ -36,7 +36,8 @@ export function dutyTasks(duties: Duty[]): NewTaskInput[] {
       title: d.title,
       category: d.category,
       kind: 'habito',
-      totalMinutes: Math.max(10, d.end - d.start),
+      // si acaba pasada la medianoche (turno de noche), la contamos hasta las 24:00
+      totalMinutes: Math.max(10, d.end > d.start ? d.end - d.start : 1440 - d.start),
       timesPerWeek: d.days.length,
       days: d.days,
       fixedStart: d.start,

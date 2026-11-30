@@ -14,7 +14,7 @@ export const DAILY_PHRASES = [
   'Hoy toca brillar. O al menos no estrellarse.',
   'Un rato bien aprovechado vale más que un día a medias.',
   'Tus banalidades también son sagradas. Palabra.',
-  'Respira. Lo tienes todo bajo control (y si no, lo recoloco yo).',
+  'Lo tienes todo bajo control (y si no, lo recoloco yo).',
   'A tope, pero sin quemarse. Ese es el plan.',
   'Hoy, versión mejorada de ti. Sin parches.',
   'Lo que no se planifica, se queda en «algún día».',

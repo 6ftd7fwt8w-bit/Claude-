@@ -48,7 +48,7 @@ export function weeklyMinutes(t: NewTaskInput, today = todayKey()): number {
 }
 
 export const RECHARGE_TASK: NewTaskInput = {
-  title: 'Recarga: respirar o pasear',
+  title: 'Recarga: paseo corto',
   category: 'bienestar',
   kind: 'habito',
   totalMinutes: 10,
@@ -91,8 +91,8 @@ export function analyzePlan(p: Profile, tasks: NewTaskInput[], today = todayKey(
       icon: '◔',
       doing: 'Añadiendo descansos para mantener la concentración…',
       result: breaks
-        ? `Usaré ${breaks === 1 ? 'tu pausa' : `tus ${breaks} pausas`} de trabajo para recargar: respirar, estirar, moverte.`
-        : 'Dejaré 10 minutos de margen entre una cosa y otra para que respires.',
+        ? `Usaré ${breaks === 1 ? 'tu pausa' : `tus ${breaks} pausas`} de trabajo para recargar: estirar, moverte, beber agua.`
+        : 'Dejaré 10 minutos de margen entre una cosa y otra para que cojas aire entre cosas.',
     },
     {
       icon: '◇',

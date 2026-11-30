@@ -89,3 +89,52 @@ export function postponeWithProgress(state: AppState, id: string, fraction: numb
     message: `¡Bien ahí! +${gained} % en «${task.title}» (llevas un ${pctNow} %). Los ${fmtDuration(s0.duration - doneMin)} que faltan los dejo para ${next ? 'la próxima' : 'cuando haya hueco'}.`,
   };
 }
+
+/**
+ * «¿Cuánto tiempo le has dedicado?»: apunta los minutos reales de una sesión.
+ *  - 0 minutos: no ha podido ser → se recoloca (y cuenta como aplazada).
+ *  - Proyectos: lo hecho suma al progreso y lo que falte (o sobre) se reparte en las próximas.
+ *  - Hábitos y lo demás: cuenta como hecho con el tiempo real.
+ */
+export function logProgress(state: AppState, id: string, minutes: number, ctx: Ctx): Result {
+  const s0 = state.sessions.find((x) => x.id === id);
+  const task = s0 && state.tasks.find((t) => t.id === s0.taskId);
+  if (!s0 || !task) return { state };
+  if (minutes <= 0) return postponeWithProgress(state, id, 0, ctx);
+  const doneMin = Math.max(5, Math.round(minutes / 5) * 5);
+  const gained = 1 + Math.floor(doneMin / 30);
+  let s: AppState = {
+    ...state,
+    drops: state.drops + gained,
+    sessions: state.sessions.map((x) => (x.id === id ? { ...x, duration: doneMin, status: 'done' as const, completedAt: new Date().toISOString() } : x)),
+  };
+  if (task.kind !== 'flexible') {
+    return {
+      state: s,
+      message:
+        doneMin >= s0.duration
+          ? `Apuntado: ${fmtDuration(doneMin)} en «${task.title}». +${gained} ${gained === 1 ? 'gota' : 'gotas'}`
+          : `Apuntado: ${fmtDuration(doneMin)} en «${task.title}». Algo es muchísimo más que nada. +${gained} ${gained === 1 ? 'gota' : 'gotas'}`,
+    };
+  }
+  // proyecto: se recalcula lo que queda (fuera lo futuro sin fijar y se vuelve a repartir)
+  s = { ...s, sessions: s.sessions.filter((x) => !(x.taskId === task.id && x.status === 'planned' && !x.pinned && x.date >= ctx.today)) };
+  const total = doneMinutes(s, task.id);
+  if (total >= task.totalMinutes) {
+    const unplaced = { ...s.unplaced };
+    delete unplaced[task.id];
+    s = { ...s, sessions: s.sessions.filter((x) => !(x.taskId === task.id && x.status === 'planned')), unplaced };
+    return { state: s, message: `✦ ¡Has terminado «${task.title}»! +${gained} gotas` };
+  }
+  s = replanMissing(s, task.id, ctx.today, ctx);
+  if (doneMin < s0.duration) s = { ...s, tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, postponed: (t.postponed ?? 0) + 1 } : t)) };
+  const pctNow = Math.round((total / Math.max(1, task.totalMinutes)) * 100);
+  const gainedPct = Math.max(1, Math.round((doneMin / Math.max(1, task.totalMinutes)) * 100));
+  return {
+    state: s,
+    message:
+      doneMin < s0.duration
+        ? `¡Bien ahí! +${gainedPct} % en «${task.title}» (llevas un ${pctNow} %). Lo que falta lo coloco en la próxima.`
+        : `¡Hecho! +${gainedPct} % en «${task.title}»: ya llevas un ${pctNow} %.`,
+  };
+}

@@ -256,6 +256,8 @@ const WEEKEND = [0, 6];
 /** ¿puede ir esta tarea este día? (entre semana / fin de semana / proyectos en finde) */
 export function dayAllowed(p: Profile, task: Task, date: string): boolean {
   const weekend = WEEKEND.includes(weekday(date));
+  // proyectos con días concretos (L, X, V…): solo esos días
+  if (task.kind === 'flexible' && task.days?.length) return task.days.includes(weekday(date));
   if (task.dayType === 'weekdays') return !weekend;
   if (task.dayType === 'weekends') return weekend;
   const focus = task.kind === 'flexible' && (task.category === 'proyectos' || task.category === 'trabajo');
@@ -507,7 +509,7 @@ export function addTask(state: AppState, input: NewTaskInput, ctx: Ctx): Result 
     timesPerWeek: input.kind === 'habito' ? Math.max(1, Math.min(7, input.timesPerWeek ?? 1)) : undefined,
     routine: input.kind === 'habito' && input.routine ? true : undefined,
     timeOfDay: input.kind === 'habito' && input.timeOfDay && input.timeOfDay !== 'cualquiera' ? input.timeOfDay : undefined,
-    days: input.kind === 'habito' && input.days?.length ? [...input.days].sort() : undefined,
+    days: input.kind !== 'evento' && input.days?.length ? [...input.days].sort() : undefined,
     timesPerMonth: input.kind === 'habito' && input.timesPerMonth && !input.days?.length ? input.timesPerMonth : undefined,
     icon: input.icon,
     fixedStart: input.kind !== 'evento' ? input.fixedStart : undefined,
@@ -910,7 +912,7 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
 
   if (
     task.kind === 'flexible' &&
-    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('dayType') || changed('allowWeekend'))
+    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('dayType') || changed('allowWeekend') || JSON.stringify(task.days) !== JSON.stringify(old.days))
   ) {
     s = {
       ...s,
@@ -1219,7 +1221,7 @@ export function addRechargeBefore(state: AppState, sessionId: string, ctx: Ctx):
   const placed = firstPlanned(s, task.id);
   return {
     state: s,
-    message: placed ? `○ He reservado 10 min de recarga a las ${minToHm(placed.start)}.` : 'Hoy no queda hueco para la recarga. Prueba a respirar un minuto antes de empezar ○',
+    message: placed ? `○ He reservado 10 min de recarga a las ${minToHm(placed.start)}.` : 'Hoy no queda hueco para la recarga. Levántate y estira un minuto antes de empezar.',
   };
 }
 

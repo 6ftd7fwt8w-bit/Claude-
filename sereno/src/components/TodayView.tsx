@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { catById, taskColor } from '../types';
 import { energyFor, sessionsOn, type Interval } from '../lib/scheduler';
@@ -6,7 +6,7 @@ import { timesLabel } from '../lib/suggestions';
 import type { Tip } from '../lib/tips';
 import { fmtDuration, fmtLong, minToHm, nowMinutes } from '../lib/time';
 import { CatIcon, CatMark, EnergyIcon, Icon } from './Icons';
-import { type Block } from './DayAgenda';
+import { DayAgenda, type Block } from './DayAgenda';
 import { PALETTES, type PaletteId } from '../lib/palettes';
 import { DayTimeline } from './DayTimeline';
 import { phraseOfDay } from '../lib/phrases';
@@ -20,11 +20,9 @@ interface Props {
   onUndo: (s: Session) => void;
   onPostpone: (s: Session) => void;
   onMove: (s: Session) => void;
-  onJournal: (text: string) => void;
   onEnergy: () => void;
   onPull: () => void;
   onTipAction: (t: Tip) => void;
-  onBreathe: () => void;
   onRecharge: (sessionId: string) => void;
   onOpenMind: () => void;
   onTap: (s: Session) => void;
@@ -70,7 +68,6 @@ export function SessionCard({
   onUndo,
   onPostpone,
   onMove,
-  onPrepare,
   compact,
 }: {
   state: AppState;
@@ -79,7 +76,6 @@ export function SessionCard({
   onUndo?: (s: Session) => void;
   onPostpone?: (s: Session) => void;
   onMove?: (s: Session) => void;
-  onPrepare?: () => void;
   compact?: boolean;
 }) {
   const task = state.tasks.find((t) => t.id === s.taskId);
@@ -111,11 +107,6 @@ export function SessionCard({
             {onMove && (
               <button className="link muted-link" onClick={() => onMove(s)}>
                 Mover
-              </button>
-            )}
-            {onPrepare && (task?.category === 'proyectos' || task?.category === 'trabajo') && (
-              <button className="link prepare-link" onClick={onPrepare}>
-                ○ Prepárate
               </button>
             )}
           </div>
@@ -232,6 +223,13 @@ export function TodayView(props: Props) {
   const p = state.profile!;
   const energy = energyFor(state, today);
   const declared = state.energy[today] != null;
+  const dayRef = useRef<HTMLDivElement>(null);
+  // «Tu día» arranca centrado en la hora actual (como Outlook)
+  useEffect(() => {
+    const box = dayRef.current;
+    const now = box?.querySelector<HTMLElement>('.ag-now');
+    if (box && now) box.scrollTop = Math.max(0, now.offsetTop - 110);
+  }, [today]);
 
   return (
     <div className="view today-simple">
@@ -272,7 +270,7 @@ export function TodayView(props: Props) {
       <NowCard state={state} today={today} onComplete={props.onComplete} onPostpone={props.onPostpone} onTap={props.onTap} />
 
 
-      <h2 className="section-title">Tu día</h2>
+      <h2 className="section-title">Siguientes retos</h2>
       <div className="card agenda-card" data-tour="dia">
         <DayTimeline
           simple
@@ -287,40 +285,23 @@ export function TodayView(props: Props) {
         />
       </div>
 
-      {(new Date().getHours() >= 17 || state.journal[today]) && (
-        <JournalCard key={today} initial={state.journal[today] ?? ''} onSave={props.onJournal} />
-      )}
-    </div>
-  );
-}
+      <h2 className="section-title">Tu día</h2>
+      <p className="muted small section-sub">Toca una tarea para marcarla como hecha o editarla. El círculo de la derecha la marca de un toque.</p>
+      <div className="card today-agenda" ref={dayRef}>
+        <DayAgenda
+          state={state}
+          date={today}
+          now={nowMinutes()}
+          onTap={props.onTap}
+          onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
+          onTapTime={props.onTapTime}
+          onTapGap={props.onTapGap}
+          onDrop={props.onDrop}
+          onTapBlock={props.onTapBlock}
+        />
+      </div>
 
-function JournalCard({ initial, onSave }: { initial: string; onSave: (t: string) => void }) {
-  const [text, setText] = useState(initial);
-  const [editing, setEditing] = useState(!initial);
-  return (
-    <section className="card journal">
-      <p className="h3 journal-title"><Icon name="moon" /> Antes de dormir</p>
-      {editing ? (
-        <>
-          <p className="muted small">¿Qué te ha hecho bien hoy? Una cosa pequeña basta.</p>
-          <textarea value={text} rows={2} placeholder="Hoy agradezco…" onChange={(e) => setText(e.target.value)} />
-          <button
-            className="btn primary"
-            disabled={!text.trim()}
-            onClick={() => {
-              onSave(text);
-              setEditing(false);
-            }}
-          >
-            Guardar en mi diario
-          </button>
-        </>
-      ) : (
-        <p className="journal-text" onClick={() => setEditing(true)}>
-          “{text}”
-        </p>
-      )}
-    </section>
+    </div>
   );
 }
 

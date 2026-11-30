@@ -1,7 +1,7 @@
 /**
  * El coach de Sereno: mira lo que tienes hoy y propone combinaciones que, según la
  * investigación, te dejan la mente mejor preparada (moverte antes de concentrarte,
- * respirar antes de empezar, un paseo verde después de mucho foco…).
+ * caminar antes de crear, un paseo verde después de mucho foco…).
  *
  * Reglas transparentes y con su estudio de referencia. No es consejo médico.
  */
@@ -9,7 +9,7 @@ import type { AppState, CategoryId, Session, Task } from '../types';
 import { baseBusy, uid, energyFor, mealsFor, moveSession, relaxStart, sessionsOn, type Ctx, type Result } from './scheduler';
 import { addDays, fmtDuration, minToHm } from './time';
 
-export type CoachRuleId = 'mover' | 'respirar' | 'paseo' | 'crear' | 'siesta' | 'pausas' | 'movil';
+export type CoachRuleId = 'mover' | 'paseo' | 'crear' | 'siesta' | 'pausas' | 'movil';
 
 export interface CoachStudy {
   /** cifra corta para el chip (solo si el estudio la da) */
@@ -25,11 +25,6 @@ export const STUDIES: Record<CoachRuleId, CoachStudy> = {
     stat: '+ atención',
     finding: 'Tras unos 20 minutos de ejercicio moderado, la atención y la memoria de trabajo mejoran durante un rato. Es de los efectos más estudiados.',
     source: 'Hillman et al., 2009 · meta-análisis de Chang et al., 2012 (79 estudios)',
-  },
-  respirar: {
-    stat: '+16 percentiles',
-    finding: 'Dos semanas de práctica breve de atención plena redujeron la mente errante y mejoraron la comprensión lectora en un examen (GRE) de forma equivalente a subir 16 percentiles.',
-    source: 'Mrazek et al., 2013 (Psychological Science)',
   },
   paseo: {
     stat: '≈ +20 %',
@@ -73,7 +68,6 @@ export interface CoachCombo {
 
 const FOCUS: CategoryId[] = ['proyectos', 'trabajo'];
 const MOVE_RE = /mover|ejercicio|correr|gimnas|gym|yoga|deporte|nadar|natación|bici|pilates|entren|caminar|baile|bailar/i;
-const BREATHE_RE = /medit|respir|recarga|mindful|calma/i;
 const WALK_RE = /pase|caminar|aire libre|parque|naturaleza/i;
 const CREATIVE_RE = /dibuj|pint|escrib|instrument|guitarra|piano|música|compon|diseñ|foto|manualidad|láminas|ilustr|crea/i;
 
@@ -124,7 +118,6 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
     const t = target.task.title;
     const headline = {
       mover: `Muévete antes de «${t}»`,
-      respirar: `Respira antes de «${t}»`,
       paseo: `Paseo verde tras «${t}»`,
       crear: `Camina antes de «${t}»`,
       siesta: '',
@@ -133,7 +126,6 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
     }[rule];
     const why = {
       mover: 'Llegas con el cuerpo activado y la cabeza más despierta: la atención mejora durante un rato después de moverte.',
-      respirar: 'Bajar revoluciones unos minutos antes reduce la mente errante y te ayuda a entrar en concentración.',
       paseo: 'Después de mucho foco, la naturaleza recarga la atención mejor que cualquier pantalla.',
       crear: 'Caminar suelta las ideas: llegarás a tu rato creativo con más chispa.',
       siesta: '',
@@ -154,9 +146,6 @@ export function coachCombos(state: AppState, date: string, ctx: Ctx): CoachCombo
 
   // 1) moverte antes del primer bloque de foco
   if (focus[0]) pair('mover', focus[0], MOVE_RE, { title: 'Activarte: 20 min de movimiento', minutes: 20, category: 'bienestar' });
-  // 2) respirar antes del siguiente bloque de foco (o del primero si no cupo moverse)
-  const nextFocus = focus.find((f) => !used.has(f.session.id));
-  if (nextFocus) pair('respirar', nextFocus, BREATHE_RE, { title: 'Respirar antes de concentrarte', minutes: 10, category: 'bienestar' });
   // 3) caminar antes de lo creativo
   if (creative[0]) pair('crear', creative[0], WALK_RE, { title: 'Caminar 15 min para soltar ideas', minutes: 15, category: 'bienestar' });
   // 4) paseo verde después de un día de mucho foco
@@ -242,7 +231,7 @@ export function comboLinks(state: AppState, date: string, ctx: Ctx): Map<string,
 }
 
 /** Lo que el coach combina solo (la siesta y los consejos se quedan como sugerencia) */
-export const AUTO_RULES: CoachRuleId[] = ['mover', 'respirar', 'crear', 'paseo'];
+export const AUTO_RULES: CoachRuleId[] = ['mover', 'crear', 'paseo'];
 
 /**
  * Coach automático: aplica las combinaciones de los próximos días sin que tengas que pulsar nada.

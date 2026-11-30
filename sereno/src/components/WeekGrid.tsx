@@ -77,6 +77,7 @@ export function WeekGrid({
                     onClick={() => onTap?.(s)}
                     title={`${t?.title} ${minToHm(s.start)}–${minToHm(s.start + s.duration)}`}
                   >
+                    {s.status === 'done' && <i className="wg-tick" aria-label="Hecha">✓</i>}
                     {h >= 12 && <span style={{ WebkitLineClamp: Math.max(1, Math.floor((h - 3) / 9)) }}>{t?.title}</span>}
                   </button>
                 );

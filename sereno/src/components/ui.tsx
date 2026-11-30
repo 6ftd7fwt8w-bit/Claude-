@@ -39,12 +39,33 @@ export function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   );
 }
 
-export function TimeInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+export function TimeInput({ label, value, onChange, from, nextDay }: { label: string; value: number; onChange: (v: number) => void; from?: number; nextDay?: string }) {
   return (
     <label className="field">
       {label && <span>{label}</span>}
-      <input type="time" value={minToHm(value)} onChange={(e) => e.target.value && onChange(hmToMin(e.target.value))} />
+      <TimeSelect value={value} onChange={onChange} label={label || 'Hora'} from={from} nextDay={nextDay} />
     </label>
+  );
+}
+
+/**
+ * Hora en formato 24 h, de 15 en 15, legible en cualquier móvil.
+ * `from` decide por dónde empieza la lista: para acostarse empieza a las 18:00 y sigue
+ * por la madrugada (00:00, 01:00, 03:00…), así los horarios raros también caben.
+ */
+export function TimeSelect({ value, onChange, label, from = 0, nextDay }: { value: number; onChange: (m: number) => void; label: string; from?: number; nextDay?: string }) {
+  const key = (m: number) => (m - from + 1440) % 1440;
+  const base = Array.from({ length: 96 }, (_, i) => (from + i * 15) % 1440);
+  const opts = (base.includes(value) ? base : [...base, value]).sort((a, b) => key(a) - key(b));
+  return (
+    <select className="time-select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {opts.map((m) => (
+        <option key={m} value={m}>
+          {minToHm(m)}
+          {from > 0 && m < from && m < 8 * 60 && nextDay ? ` ${nextDay}` : ''}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -187,10 +208,11 @@ const PHASES = [
   { label: 'Suelta', secs: 6, cls: 'out' },
 ];
 
-/** Respiración guiada 4-4-6 */
-export function Breathe({ onClose }: { onClose: () => void }) {
+/** Respiración guiada 4-4-6. Si aguantas `goal` segundos, ganas una gota para el bonsái. */
+export function Breathe({ onClose, goal = 300 }: { onClose: (earned: boolean) => void; goal?: number }) {
   const [phase, setPhase] = useState(0);
   const [cycles, setCycles] = useState(0);
+  const [secs, setSecs] = useState(0);
   useEffect(() => {
     const t = setTimeout(() => {
       setPhase((p) => (p + 1) % PHASES.length);
@@ -198,13 +220,22 @@ export function Breathe({ onClose }: { onClose: () => void }) {
     }, PHASES[phase].secs * 1000);
     return () => clearTimeout(t);
   }, [phase]);
+  useEffect(() => {
+    const t = setInterval(() => setSecs((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
   const ph = PHASES[phase];
+  const left = Math.max(0, goal - secs);
+  const earned = left === 0;
   return (
     <div className="breathe-screen" role="dialog" aria-label="Respira un momento">
-      <button className="breathe-x" aria-label="Cerrar" onClick={onClose}>
+      <button className="breathe-x" aria-label="Cerrar" onClick={() => onClose(earned)}>
         ✕
       </button>
-      <p className="breathe-kicker">Un momento para ti</p>
+      <p className="breathe-kicker">{earned ? '¡Gota ganada!' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} para tu gota`}</p>
+      <span className="breathe-progress" aria-hidden="true">
+        <span style={{ width: `${Math.min(100, (secs / goal) * 100)}%` }} />
+      </span>
       <div className="breathe-stage">
         <span className="breathe-ring r1" />
         <span className="breathe-ring r2" />
@@ -213,10 +244,10 @@ export function Breathe({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <p className="breathe-note">
-        {cycles === 0 ? 'Sigue el círculo. Sin prisa.' : `${cycles} ${cycles === 1 ? 'respiración' : 'respiraciones'} · lo estás haciendo genial`}
+        {earned ? 'Cinco minutos para ti. Tu bonsái lo nota (y tú también).' : cycles === 0 ? 'Sigue el círculo. Sin prisa.' : `${cycles} ${cycles === 1 ? 'respiración' : 'respiraciones'} · lo estás haciendo genial`}
       </p>
-      <button className="btn breathe-done" onClick={onClose}>
-        {cycles >= 4 ? 'Me siento mejor' : 'Terminar'}
+      <button className="btn breathe-done" onClick={() => onClose(earned)}>
+        {earned ? 'Recoger mi gota' : 'Terminar'}
       </button>
     </div>
   );
@@ -226,6 +257,14 @@ const DAY_LABELS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DAY_VALUES = [1, 2, 3, 4, 5, 6, 0];
 
 /** Selector de días de la semana (valores de Date.getDay) */
+/** Días de una tarea como círculos L M X J V S D (lo antiguo «entre semana / findes» se traduce a días) */
+export function daysFrom(days?: number[], dayType?: string): number[] {
+  if (days?.length) return days;
+  if (dayType === 'weekdays') return [1, 2, 3, 4, 5];
+  if (dayType === 'weekends') return [6, 0];
+  return [];
+}
+
 export function DayPicker({ value, options = DAY_VALUES, onChange }: { value: number[]; options?: number[]; onChange: (v: number[]) => void }) {
   return (
     <div className="chips days">

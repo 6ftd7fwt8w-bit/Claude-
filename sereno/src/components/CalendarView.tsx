@@ -69,7 +69,7 @@ export function CalendarView({
       <p className={`level-chip ${sel.level}`}>
         {LEVEL_TEXT[sel.level]} · {fmtDuration(sel.planned)} de {fmtDuration(sel.capacity)} disponibles · energía {energyFor(state, selected)}%
       </p>
-      {selSessions.length === 0 && <p className="muted">Nada por aquí. Día para respirar (o para liarla).</p>}
+      {selSessions.length === 0 && <p className="muted">Nada por aquí. Día libre (o para liarla).</p>}
       {selected >= today && (
         <button className="add-day" onClick={() => onAddDay(selected)}>
           <Icon name="plus" size={18} /> Añadir tarea {selected === today ? 'hoy' : `el ${fmtShort(selected).toLowerCase()}`}

@@ -7,7 +7,7 @@ import { addDays, diffDays } from './time';
 export interface Tip {
   icon: string;
   text: string;
-  action?: 'breathe' | 'add-social' | 'add-bienestar';
+  action?: 'add-social' | 'add-bienestar';
 }
 
 export function daysSinceCategory(state: AppState, cat: CategoryId, today: string): number {
@@ -40,15 +40,13 @@ export function tipsFor(state: AppState, date: string, today: string): Tip[] {
     tips.push({
       icon: '○',
       text: 'Tu energía está baja. Prioriza lo esencial, come algo rico y acuéstate pronto. El resto puede esperar.',
-      action: 'breathe',
     });
   }
 
   if (load.level === 'rojo') {
     tips.push({
       icon: '◎',
-      text: 'Hoy es un día ajetreado. Intenta regalarte al menos 10 minutos de meditación o respiración entre bloques.',
-      action: 'breathe',
+      text: 'Hoy es un día ajetreado. Intenta regalarte al menos 10 minutos de pausa de verdad entre bloques.',
     });
   } else if (load.level === 'naranja') {
     tips.push({ icon: '', text: 'Día con ritmo. Haz pausas de 5 minutos cada hora, estira y bebe agua.' });
