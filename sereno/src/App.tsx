@@ -403,6 +403,7 @@ export default function App() {
             onTap={setActing}
             onTapBlock={(date, block, minute) => setBlockAt({ date, block, minute })}
             onDrop={(x, date, start) => say(act((st, ctx) => moveSession(st, x.id, date, start, ctx)))}
+            onTapGap={(date, gap) => setGapAt({ date, gap })}
             onAddDay={(date) => {
               setCapture({ date });
               setModal('capture');
@@ -530,7 +531,6 @@ export default function App() {
           key={capture.text ?? capture.date ?? JSON.stringify(capture.preset ?? 'nuevo')}
           state={state}
           preset={capture.preset}
-          onQuick={(id, date) => act((st, ctx) => scheduleOne(st, id, date, ctx))}
           initialText={capture.text}
           defaultDate={capture.date}
           onClose={() => setModal(null)}
@@ -657,14 +657,10 @@ export default function App() {
           date={gapAt.date}
           gap={gapAt.gap}
           onClose={() => setGapAt(null)}
-          onPull={(id) => {
+          onPlace={(id) => {
             const g = gapAt;
             setGapAt(null);
-            say(act((st, ctx) => moveSession(st, id, g.date, g.gap.start, ctx)));
-          }}
-          onAdd={(t) => {
-            setGapAt(null);
-            say(act((st, ctx) => addTask(st, t, ctx)));
+            say(act((st, ctx) => scheduleOne(st, id, g.date, ctx, { start: g.gap.start, max: g.gap.end - g.gap.start })));
           }}
           onOther={() => {
             const g = gapAt;

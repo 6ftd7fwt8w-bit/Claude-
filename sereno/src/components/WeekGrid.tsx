@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { bedEff, sessionsOn } from '../lib/scheduler';
-import { WORK_COLOR, colorOf } from '../lib/kinds';
+import { WORK_COLOR, colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
 import { addDays, minToHm } from '../lib/time';
-import { baseBlocks, type Block } from './DayAgenda';
-import { CATEGORIES, catById } from '../types';
+import { baseBlocks, freeGaps, type Block } from './DayAgenda';
+import type { Interval } from '../lib/scheduler';
+import { catById } from '../types';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00`).getDay());
@@ -22,7 +23,10 @@ export function WeekGrid({
   now,
   onTapBlock,
   onDrop,
+  onTapGap,
 }: {
+  /** en la vista de un día: tocar un hueco libre para llenarlo */
+  onTapGap?: (date: string, gap: Interval) => void;
   /** arrastrar una tarea a otro día u hora (mantén pulsado y arrastra) */
   onDrop?: (s: Session, date: string, start: number) => void;
   /** días a mostrar (por defecto, la semana entera). Con uno solo se ve como un día grande */
@@ -157,11 +161,12 @@ export function WeekGrid({
                 const t = tasks.get(s.taskId);
                 const h = Math.max(13, y(s.start + s.duration) - y(s.start) - 1);
                 const dragging = drag?.active && drag.s.id === s.id;
+                const proj = !!t && isProjectTask(t);
                 const canDrag = !!onDrop && s.status !== 'done';
                 return (
                   <button
                     key={s.id}
-                    className={`wg-ev ${t?.role === 'obligacion' ? 'rock' : ''} ${s.status === 'done' ? 'done' : ''} ${dragging ? 'dragging' : ''}`}
+                    className={`wg-ev ${t?.role === 'obligacion' ? 'rock' : ''} ${proj ? 'is-proj' : ''} ${s.status === 'done' ? 'done' : ''} ${dragging ? 'dragging' : ''}`}
                     style={{ top: y(s.start), height: h, '--c': colorOf(state, t, today), transform: dragging ? `translate(${drag!.dx}px, ${drag!.dy}px)` : undefined } as CSSProperties}
                     onTouchStart={canDrag ? (e) => setDrag({ s, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, dy: 0, active: false }) : undefined}
                     onMouseDown={canDrag ? (e) => setDrag({ s, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, active: false }) : undefined}
@@ -170,6 +175,7 @@ export function WeekGrid({
                     title={`${t?.title} ${minToHm(s.start)}–${minToHm(s.start + s.duration)}`}
                   >
                     {s.status === 'done' && <i className="wg-tick" aria-label="Hecha">✓</i>}
+                    {proj && <i className="wg-prog" style={{ width: `${Math.round(urgencyOf(state, t!, today).pct * 100)}%` }} aria-hidden="true" />}
                     {(
                       <span style={single ? { WebkitLineClamp: Math.max(1, Math.floor((h - 4) / 16)) } : { WebkitLineClamp: Math.max(1, Math.floor((h - 3) / 9)) }}>
                         {t?.title}
@@ -179,6 +185,14 @@ export function WeekGrid({
                   </button>
                 );
               })}
+            {single &&
+              onTapGap &&
+              d >= today &&
+              freeGaps(state, d, d === today && now != null ? Math.ceil(now / 15) * 15 : 0).map((g) => (
+                <button key={`g${g.start}`} type="button" className="wg-free" style={{ top: y(g.start) + 2, height: Math.max(14, y(g.end) - y(g.start) - 4) }} onClick={() => onTapGap(d, g)}>
+                  Libre · {minToHm(g.start)}–{minToHm(g.end)} <b>+</b>
+                </button>
+              ))}
             {now != null && d === today && now >= from && now <= to && <span className="wg-now" style={{ top: y(now) }} aria-hidden="true" />}
             {dropAt && dropAt.date === d && drag && (
               <span className="wg-drop" style={{ top: y(dropAt.start), height: Math.max(13, y(dropAt.start + drag.s.duration) - y(dropAt.start)) }}>
@@ -192,24 +206,16 @@ export function WeekGrid({
   );
 }
 
-/** Qué significa cada color: una por categoría (las que usas), proyectos en semáforo y rocas rayadas */
-export function ColorLegend({ compact, state }: { compact?: boolean; state?: AppState }) {
-  const used = state ? new Set(state.tasks.filter((t) => !t.archived && !isProjectTaskLite(t)).map((t) => t.category)) : null;
-  const cats = CATEGORIES.filter((c) => !used || used.has(c.id));
+/** Leyenda mínima: lo rayado no se mueve y los proyectos cambian de color según vas */
+export function ColorLegend({ compact }: { compact?: boolean; state?: AppState }) {
   return (
     <div className={`legend2 ${compact ? 'compact' : ''}`}>
-      {cats.map((c) => (
-        <span key={c.id}>
-          <i className="lg2" style={{ '--c': c.color } as CSSProperties} /> {c.label}
-        </span>
-      ))}
       <span>
-        <i className="lg2 rock" style={{ '--c': '#8797AD' } as CSSProperties} /> Rayado: rocas (no se mueven)
+        <i className="lg2 rock" style={{ '--c': '#8797AD' } as CSSProperties} /> No se mueve
       </span>
       <span>
-        <i className="lg2 urg" /> Proyectos: verde = hay margen, rojo = ¡ya!
+        <i className="lg2 urg proj-mark" /> Proyecto: de verde a rojo
       </span>
     </div>
   );
 }
-const isProjectTaskLite = (t: { kind: string; isProject?: boolean; category: string }) => t.kind === 'flexible' && (t.isProject || t.category === 'proyectos');

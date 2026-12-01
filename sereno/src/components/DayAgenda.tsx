@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import type { AppState, Session } from '../types';
 import { catById } from '../types';
-import { colorOf } from '../lib/kinds';
+import { colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
 import { todayKey } from '../lib/time';
 import { bedAbs, bedEff, breaksFor, complement, isRemote, mealsFor, relaxStart, sessionsOn, workHours, type Interval } from '../lib/scheduler';
 import { fmtDuration, minToHm } from '../lib/time';
@@ -216,7 +216,7 @@ export function DayAgenda({
         return (
           <div
             key={s.id}
-            className={`ag-event ${done ? 'done' : ''} ${h < 44 ? 'tiny' : ''} ${dragging ? 'dragging' : ''} ${s.inWork ? 'in-work' : ''}`}
+            className={`ag-event ${t && isProjectTask(t) ? 'is-proj' : ''} ${done ? 'done' : ''} ${h < 44 ? 'tiny' : ''} ${dragging ? 'dragging' : ''} ${s.inWork ? 'in-work' : ''}`}
             onClick={(e) => e.stopPropagation()}
             style={
               {
@@ -252,6 +252,7 @@ export function DayAgenda({
                 {minToHm(shownStart)}–{minToHm(shownStart + s.duration)}
               </span>
             </button>
+            {t && isProjectTask(t) && <i className="ag-prog" style={{ width: `${Math.round(urgencyOf(state, t, todayKey()).pct * 100)}%` }} aria-hidden="true" />}
             <button className={`ag-check ${done ? 'on' : ''}`} aria-label={done ? 'Marcar como pendiente' : 'Marcar como hecho'} onClick={() => onToggle(s)}>
               {done ? '✓' : ''}
             </button>

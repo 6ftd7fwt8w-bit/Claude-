@@ -463,6 +463,24 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Bonsái: aclara que solo cuenta lo que **marcas como hecho** |
 | ✅ | «Hacer ejercicio» o «cinta» se reconocen como Bienestar |
 
+## 27. Novedades v27: tardes llenas de lo tuyo, sugerencias en los huecos y menos texto
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Nueva pantalla en la encuesta: «Vamos a reorganizar tu vida» en 5 pasos, con lo que viene en cada uno |
+| ✅ | El planificador usa tu tiempo libre de verdad: con energía normal, una tarde se llena de lo tuyo y solo quedan unos **30 min libres** |
+| ✅ | **Mínimos que se alargan**: aficiones, banalidades, retos y proyectos tienen un mínimo (30 min por defecto) y, si sobra hueco ese día, se estiran por turnos hasta dejar el margen de media hora |
+| ✅ | Ya no pone un proyecto días seguidos ni deja una semana vacía: reparte por la semana |
+| ✅ | Banalidades entre semana: en la encuesta se elige «Entre semana / Findes / Cuando sea» y el mínimo, sin más preguntas; solo 3 sugerencias y «Ver más» |
+| ✅ | Pausas dentro del trabajo («+ Pausa», p. ej. de 11 a 11:30): ahí caben cosas cortas |
+| ✅ | Las rocas también se mueven; lo que choque al moverlas se recoloca solo |
+| ✅ | Tu reparto de Armonía manda: si bajas un área, se quita lo planificado que sobra (y se recoloca lo demás) |
+| ✅ | Los proyectos se ven distintos en el calendario: borde claro y una barrita con su avance |
+| ✅ | Colores: cada tarea lleva el color de su área, el mismo que en Armonía. La leyenda solo dice «No se mueve» y «Proyecto: de verde a rojo» |
+| ✅ | Al tocar «Libre» (en Hoy o en el día del calendario): **Sugerido** primero (lo que llevas tiempo sin hacer, proyectos parados, lo que tu armonía pide) y luego tus cosas; un toque y lo coloco en ese hueco |
+| ✅ | Añadir vuelve a ser solo escribir (sin listado) |
+| ✅ | Menos texto en todas las pantallas |
+
 ---
 
 ## Hoja de ruta técnica

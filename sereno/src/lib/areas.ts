@@ -1,20 +1,21 @@
 import type { AppState, LifeArea, AreaTarget } from '../types';
 import { AREA_IDS, areaOf } from './areaOf';
+import { AREA_COLOR } from './kinds';
 import { baseFreeMinutes, plannedMinutes, workHours } from './scheduler';
 import { addDays, monthEnd, todayKey } from './time';
 
 export { AREA_IDS, areaOf };
 
 export const AREAS: Record<LifeArea, { label: string; color: string; icon: string; hint: string }> = {
-  trabajo: { label: 'Trabajo', color: '#5B6676', icon: 'trabajo', hint: 'Tu jornada y lo del trabajo' },
-  proyectos: { label: 'Proyectos', color: '#6B8BE6', icon: 'proyectos', hint: 'Lo que construyes' },
-  relaciones: { label: 'Relaciones', color: '#E8608A', icon: 'familia', hint: 'Familia, pareja y amigos' },
-  salud: { label: 'Salud', color: '#4FB08A', icon: 'bienestar', hint: 'Deporte y moverte' },
-  cuidado: { label: 'Cuidado personal', color: '#4FBCD0', icon: 'autocuidado', hint: 'Tiempo para ti: leer, descansar, mimarte' },
-  ocio: { label: 'Ocio', color: '#9C7AE2', icon: 'aficiones', hint: 'Aficiones y retos' },
-  banalidades: { label: 'Banalidades', color: '#B58BE6', icon: 'game', hint: 'Lo que haces porque sí' },
-  basicos: { label: 'Cuidados básicos', color: '#9AA3B2', icon: 'basicos', hint: 'Comer, cenar, ducha, dormir: no cuentan en el reparto' },
-  hogar: { label: 'Casa y gestiones', color: '#93B95E', icon: 'hogar', hint: 'Recados, casa, papeles' },
+  trabajo: { label: 'Trabajo', color: AREA_COLOR.trabajo, icon: 'trabajo', hint: 'Tu jornada y lo del trabajo' },
+  proyectos: { label: 'Proyectos', color: AREA_COLOR.proyectos, icon: 'proyectos', hint: 'Lo que construyes' },
+  relaciones: { label: 'Relaciones', color: AREA_COLOR.relaciones, icon: 'familia', hint: 'Familia, pareja y amigos' },
+  salud: { label: 'Salud', color: AREA_COLOR.salud, icon: 'bienestar', hint: 'Deporte y moverte' },
+  cuidado: { label: 'Cuidado personal', color: AREA_COLOR.cuidado, icon: 'autocuidado', hint: 'Tiempo para ti: leer, descansar, mimarte' },
+  ocio: { label: 'Ocio', color: AREA_COLOR.ocio, icon: 'aficiones', hint: 'Aficiones y retos' },
+  banalidades: { label: 'Banalidades', color: AREA_COLOR.banalidades, icon: 'game', hint: 'Lo que haces porque sí' },
+  basicos: { label: 'Cuidados básicos', color: AREA_COLOR.basicos, icon: 'basicos', hint: 'Comer, cenar, ducha, dormir: no cuentan en el reparto' },
+  hogar: { label: 'Casa y gestiones', color: AREA_COLOR.hogar, icon: 'hogar', hint: 'Recados, casa, papeles' },
 };
 
 export type AreaMinutes = Record<LifeArea, number>;

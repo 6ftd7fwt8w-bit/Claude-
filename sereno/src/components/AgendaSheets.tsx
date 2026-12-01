@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { CategoryId } from '../types';
-import { taskColor, catById } from '../types';
-import { gapCandidates, type Interval, type NewTaskInput } from '../lib/scheduler';
+import { catById } from '../types';
+import { type Interval, type NewTaskInput } from '../lib/scheduler';
+import { suggestionsFor } from '../lib/suggest';
+import { colorOf } from '../lib/kinds';
 import type { AppState } from '../types';
 import { detectCategory } from '../lib/parse';
-import { HOBBY_SUGGESTIONS } from '../lib/suggestions';
-import { fmtDuration, fmtLong, fmtRelative, minToHm } from '../lib/time';
+import { fmtDuration, fmtLong, minToHm } from '../lib/time';
 import { currentCtx } from '../store';
 import { CategoryPicker, DurationPicker, Sheet, TimeSelect } from './ui';
 import { CatIcon, CatMark } from './Icons';
@@ -69,81 +70,60 @@ export function AddAtSheet({
 /** Tocar un hueco libre: adelantar algo pendiente o dedicarlo a una afición */
 export function FillGapSheet({
   state,
-  date,
   gap,
-  onPull,
-  onAdd,
+  onPlace,
   onOther,
   onClose,
 }: {
   state: AppState;
-  date: string;
+  date?: string;
   gap: Interval;
-  onPull: (sessionId: string) => void;
-  onAdd: (t: NewTaskInput) => void;
+  onPlace: (taskId: string) => void;
   onOther: () => void;
   onClose: () => void;
 }) {
   const length = gap.end - gap.start;
-  const ctx = currentCtx();
-  const candidates = gapCandidates(state, date, gap.start, length, ctx);
-  const [minutes, setMinutes] = useState(Math.min(60, length));
+  const all = suggestionsFor(state, currentCtx().today);
+  const top = all.slice(0, 3);
+  const rest = all
+    .slice(3)
+    .sort((a, b) => a.weekPct - b.weekPct)
+    .slice(0, 6);
   return (
-    <Sheet title="¿Qué hacemos en este hueco?" onClose={onClose}>
-      <p className="gap-range">
-        {minToHm(gap.start)}–{minToHm(gap.end)} · {fmtDuration(length)} libres
-      </p>
-
-      {candidates.length > 0 && (
-        <div className="pd-section">
-          <p className="h3">Adelantar algo pendiente</p>
-          <div className="gap-list">
-            {candidates.map(({ session, task }) => (
-              <button key={session.id} className="gap-item" onClick={() => onPull(session.id)}>
-                <CatIcon cat={task.category} title={task.title} color={taskColor(task)} size={34} />
+    <Sheet title={`Libre · ${minToHm(gap.start)}–${minToHm(gap.end)}`} onClose={onClose}>
+      <p className="gap-range">{fmtDuration(length)} para ti</p>
+      {top.length > 0 && (
+        <>
+          <p className="gap-h">Sugerido</p>
+          <div className="gap-sug">
+            {top.map(({ task, reason }) => (
+              <button key={task.id} className="gap-sug-item" style={{ '--c': colorOf(state, task, currentCtx().today) } as CSSProperties} onClick={() => onPlace(task.id)}>
+                <CatIcon cat={task.category} title={task.title} color={colorOf(state, task, currentCtx().today)} size={38} />
                 <span className="grow">
                   <strong>{task.title}</strong>
-                  <span className="muted small">
-                    {fmtDuration(session.duration)} · ahora {fmtRelative(session.date, ctx.today)} a las {minToHm(session.start)}
-                    {task.deadline ? ` · para ${fmtRelative(task.deadline, ctx.today)}` : ''}
-                  </span>
+                  <small>{reason}</small>
                 </span>
-                <span className="chev">›</span>
+                <span className="sa-mine-add">+</span>
               </button>
             ))}
           </div>
-        </div>
+        </>
       )}
-
-      <div className="pd-section">
-        <p className="h3">Una afición o algo para ti</p>
-        <div className="field">
-          <span>Durante</span>
-          <DurationPicker value={minutes} onChange={setMinutes} options={[10, 15, 20, 30, 45, 60, 90, 120].filter((m) => m <= length)} />
-        </div>
-        <div className="hobbies">
-          {[
-            ...state.tasks
-              .filter((t) => !t.archived && !t.valueBlock && t.kind === 'habito' && t.category === 'aficiones')
-              .map((t) => ({ title: t.title, icon: t.icon ?? '', category: t.category, minutes: t.totalMinutes })),
-            ...HOBBY_SUGGESTIONS,
-          ]
-            .filter((h, k, l) => l.findIndex((x) => x.title === h.title) === k)
-            .map((h) => (
-            <button
-              key={h.title}
-              className="hobby"
-              onClick={() => onAdd({ title: h.title, category: h.category, kind: 'evento', totalMinutes: Math.min(minutes, length), date, start: gap.start, icon: h.icon } as NewTaskInput)}
-            >
-              <CatMark cat={h.category} title={h.title} />
-              {h.title}
-            </button>
+      {rest.length > 0 && (
+        <>
+          <p className="gap-h">Tus cosas</p>
+          <div className="gap-chips">
+            {rest.map(({ task }) => (
+              <button key={task.id} className="gap-chip" onClick={() => onPlace(task.id)}>
+                <CatIcon cat={task.category} title={task.title} color={colorOf(state, task, currentCtx().today)} size={24} />
+                {task.title}
+              </button>
             ))}
-        </div>
-      </div>
-
-      <button className="btn soft wide" onClick={onOther}>
-        ✎ Otra cosa…
+          </div>
+        </>
+      )}
+      <button className="btn soft wide gap-other" onClick={onOther}>
+        Otra cosa…
       </button>
     </Sheet>
   );

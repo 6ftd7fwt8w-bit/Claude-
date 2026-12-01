@@ -104,16 +104,10 @@ export function ProjectsView({
           );
         })}
         <AddBtn label="Añadir proyecto" onClick={() => onAdd({ kind: 'proyecto' })} show={projects.length > 0} />
-        {projects.length > 0 && (
-          <p className="explain">
-            <Icon name="spark" size={16} /> El color cambia solo: si se acerca la fecha o lo aplazas mucho, se pone rojo. Si avanzas, vuelve a verde. Fácil.
-          </p>
-        )}
       </section>
 
       <section className="section">
         <h2 className="section-title">Tus retos</h2>
-        {retos.length === 0 && <p className="muted small">Cosas que haces cada semana para mejorar: nadar, abdominales, inglés… Añádelas con «Añadir tarea».</p>}
         <div className="habit-grid">
           {retos.map((t) => (
             <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
@@ -124,7 +118,6 @@ export function ProjectsView({
 
       <section className="section">
         <h2 className="section-title">Tus banalidades</h2>
-        <p className="muted small">Lo que haces porque sí. Sin culpa, que está científicamente justificado.</p>
         <div className="habit-grid">
           {banal.map((t) => (
             <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
@@ -136,7 +129,6 @@ export function ProjectsView({
       {true && (
         <section className="section">
           <h2 className="section-title">Tus rocas</h2>
-          <p className="muted small">Lo que no se mueve. Ahí no te pongo nada.</p>
           <div className="rocks">
             {p.works && (
               <span className="rock-row" style={{ '--c': '#5B6676' } as CSSProperties}>

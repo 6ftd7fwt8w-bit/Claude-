@@ -11,6 +11,8 @@ export interface Duty {
   category: CategoryId;
   /** jornada partida: la segunda parte (p. ej. de 8 a 14 y de 16 a 20) */
   split?: { start: number; end: number };
+  /** pausas dentro del trabajo (p. ej. de 11 a 11:30): ahí caben cosas cortas */
+  breaks?: { start: number; end: number }[];
 }
 
 export const isWorkDuty = (t: string) => /trabaj|oficina|clases|estudi|universidad|instituto/i.test(t);
@@ -27,7 +29,15 @@ export function profileWithDuties(p: Profile, duties: Duty[]): Profile {
   return {
     ...p,
     works: !!work,
-    ...(work ? { workDays: work.days, workStart: work.start, workEnd: work.end, work2: second } : { work2: undefined }),
+    ...(work
+      ? {
+          workDays: work.days,
+          workStart: work.start,
+          workEnd: work.end,
+          work2: second,
+          breaks: (work.breaks ?? []).filter((b) => b.end > b.start).map((b) => ({ start: b.start, duration: b.end - b.start })),
+        }
+      : { work2: undefined }),
     commute: 0,
     lunchDuration: eatsLunch ? 0 : p.lunchDuration,
     dinnerDuration: eatsDinner ? 0 : p.dinnerDuration,

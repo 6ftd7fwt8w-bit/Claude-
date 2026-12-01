@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AppState, Session } from '../types';
 import { catById } from '../types';
-import { dayLoad, energyFor, sessionsOn } from '../lib/scheduler';
+import { dayLoad, energyFor, sessionsOn, type Interval } from '../lib/scheduler';
 import { LEVEL_TEXT } from '../lib/tips';
 import { addDays, fmtDuration, fmtLong, fmtMonth, fmtShort, fromKey, monthKey, nowMinutes, pad, weekStart } from '../lib/time';
 import type { Block } from './DayAgenda';
@@ -17,8 +17,10 @@ export function CalendarView({
   onTapBlock,
   onAddDay,
   onDrop,
+  onTapGap,
 }: {
   onDrop: (s: Session, date: string, start: number) => void;
+  onTapGap: (date: string, gap: Interval) => void;
   state: AppState;
   today: string;
   onTap: (s: Session) => void;
@@ -113,7 +115,6 @@ export function CalendarView({
             />
           </div>
           <ColorLegend state={state} />
-          <p className="muted small center">Toca un día para verlo entero.</p>
         </>
       )}
 
@@ -144,6 +145,7 @@ export function CalendarView({
               onTap={onTap}
               onTapBlock={onTapBlock}
               onDrop={onDrop}
+              onTapGap={onTapGap}
             />
           </div>
           <ColorLegend state={state} />

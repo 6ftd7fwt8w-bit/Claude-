@@ -148,6 +148,9 @@ export interface Session {
   note?: string;
   /** tarea de trabajo colocada dentro del horario laboral (no cuenta como tiempo libre ocupado) */
   inWork?: boolean;
+  /** duración mínima antes de estirarla para aprovechar un hueco libre */
+  base?: number;
+  baseStart?: number;
 }
 
 export type Chronotype = 'manana' | 'neutro' | 'noche';

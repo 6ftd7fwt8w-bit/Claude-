@@ -118,7 +118,6 @@ export function Harmony({
 
       <section className="card">
         <p className="h3">Tus áreas</p>
-        <p className="muted small">Toca una para ver qué tareas la forman (y moverlas si alguna no va ahí).</p>
         <div className="harmony-rows">
           {FREE_AREAS.map((id) => {
             const a = AREAS[id];
@@ -150,7 +149,7 @@ export function Harmony({
         </div>
         {plan.trabajo > 0 && (
           <p className="muted small work-note">
-            <Icon name="trabajo" size={14} /> Trabajo este mes: {fmtDuration(plan.trabajo)}. Comer, cenar o la ducha son cuidados básicos: tampoco entran en el reparto.
+            <Icon name="trabajo" size={14} /> Trabajo: {fmtDuration(plan.trabajo)} (aparte)
           </p>
         )}
       </section>
@@ -230,7 +229,6 @@ function ManualSheet({ free, current, onSave, onClose }: { free: number; current
           );
         })}
       </div>
-      <p className="muted small">Banalidades cuenta como límite (como mucho). Lo que quede sin repartir será tiempo libre de verdad.</p>
       <button className="btn primary wide" onClick={() => onSave(pct)}>
         Guardar mi reparto
       </button>

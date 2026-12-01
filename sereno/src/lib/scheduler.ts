@@ -131,15 +131,19 @@ export function energyFor(state: AppState, date: string): number {
   return state.energy[date] ?? state.profile?.defaultEnergy ?? 60;
 }
 
-/** con 100% de energía usamos como mucho el 90% del tiempo libre; con 20%, el 18% */
+/** con energía normal (60 % o más) se puede usar casi todo el tiempo libre; con menos, se aligera */
 export function energyFactor(energy: number): number {
-  return (Math.max(10, Math.min(100, energy)) / 100) * 0.9;
+  const e = Math.max(10, Math.min(100, energy));
+  return e >= 60 ? 1 : e / 60;
 }
+
+/** lo que queda libre de verdad cada día, pase lo que pase (para respirar entre cosas) */
+export const FREE_RESERVE = 30;
 
 export function capacity(state: AppState, date: string): number {
   const p = state.profile;
   if (!p) return 0;
-  let c = baseFreeMinutes(p, date) * energyFactor(energyFor(state, date));
+  let c = Math.max(0, baseFreeMinutes(p, date) * energyFactor(energyFor(state, date)) - FREE_RESERVE);
   if (p.gentleWeekends && !isWorkDay(p, date)) c *= 0.75;
   return Math.round(c);
 }
@@ -359,10 +363,13 @@ export function placeChunks(
         const same = sessions.filter((s) => s.taskId === task.id && s.date === d).length;
         // cuántas cosas de la misma área hay ya ese día (para no llenar un día de lo mismo)
         const sameArea = sessions.filter((s) => s.date === d && s.taskId !== task.id && areaOf(taskById.get(s.taskId)) === myArea).length;
+        // que no caiga días seguidos: mejor repartido por la semana
+        const adj = sessions.filter((s) => s.taskId === task.id && (s.date === addDays(d, -1) || s.date === addDays(d, 1))).length;
         return {
           d,
           i,
           sameArea,
+          adj,
           rem: cap - load,
           green: cap * GREEN - load, // margen antes de que el día deje de ser "tranquilo"
           same,
@@ -389,10 +396,10 @@ export function placeChunks(
 
     // 1º: el día más cercano donde cabe y el día sigue siendo "verde" (empezar pronto, sin agobio)
     let s = tryDays(
-      scored.filter((x) => x.green >= chunk).sort((a, b) => a.i + a.same * 3 + a.sameArea * areaWeight - (b.i + b.same * 3 + b.sameArea * areaWeight)),
+      scored.filter((x) => x.green >= chunk).sort((a, b) => a.i + a.same * 3 + a.adj * 3 + a.sameArea * areaWeight - (b.i + b.same * 3 + b.adj * 3 + b.sameArea * areaWeight)),
     );
     // 2º: donde quepa sin pasarse de la capacidad, el que más hueco tenga
-    if (!s) s = tryDays(scored.filter((x) => x.rem >= chunk).sort((a, b) => b.rem - b.same * 120 - b.sameArea * 60 - (a.rem - a.same * 120 - a.sameArea * 60)));
+    if (!s) s = tryDays(scored.filter((x) => x.rem >= chunk).sort((a, b) => b.rem - b.same * 120 - b.adj * 90 - b.sameArea * 60 - (a.rem - a.same * 120 - a.adj * 90 - a.sameArea * 60)));
     // 3º: si no cabe, el día menos cargado que tenga un hueco (el día se pondrá naranja/rojo)
     if (!s) s = tryDays([...scored].sort((a, b) => a.ratio - b.ratio || a.i - b.i));
 
@@ -455,7 +462,7 @@ export function replanMissing(state: AppState, taskId: string, from: string, ctx
       const wd = days.slice(w * 7, w * 7 + 7);
       if (!wd.length) break;
       const inWeek = s2.sessions.filter((x) => x.taskId === taskId && x.status === 'planned' && wd.includes(x.date)).length;
-      const take = chunks.splice(0, Math.max(0, pace - inWeek));
+      const take = chunks.splice(0, Math.max(0, Math.min(pace - inWeek, areaRoom(s2, task, wd[0]))));
       if (!take.length) continue;
       const r = placeChunks(s2, task, take, wd, ctx, 1);
       s2 = { ...s2, sessions: r.sessions };
@@ -471,9 +478,128 @@ export function replanMissing(state: AppState, taskId: string, from: string, ctx
   return { ...state, sessions: res.sessions, unplaced };
 }
 
+/** lo que se puede estirar para aprovechar un hueco: aficiones, banalidades, retos y tiempo para ti */
+function stretchy(t?: Task): boolean {
+  if (!t || t.fixedStart != null || t.role === 'obligacion' || t.routine) return false;
+  if (t.kind === 'flexible') return !!t.isProject;
+  return t.kind === 'habito' && (t.role === 'banalidad' || t.role === 'aspiracion' || t.category === 'aficiones' || t.category === 'autocuidado');
+}
+
+/** si un proyecto se ha alargado, quito de sus últimas sesiones lo que ya no hace falta */
+function trimProject(state: AppState, task: Task): AppState {
+  const need = Math.max(0, task.totalMinutes - doneMinutes(state, task.id));
+  const mine = state.sessions.filter((x) => x.taskId === task.id && x.status === 'planned' && !x.pinned).sort((a, b) => b.date.localeCompare(a.date) || b.start - a.start);
+  let planned = state.sessions.filter((x) => x.taskId === task.id && x.status === 'planned').reduce((a, x) => a + x.duration, 0);
+  const drop = new Set<string>();
+  const shrink = new Map<string, number>();
+  for (const x of mine) {
+    if (planned <= need) break;
+    const over = planned - need;
+    if (x.duration <= over && x.base == null) {
+      drop.add(x.id);
+      planned -= x.duration;
+    } else {
+      const d = Math.max(15, x.duration - over);
+      shrink.set(x.id, d);
+      planned -= x.duration - d;
+    }
+  }
+  if (!drop.size && !shrink.size) return state;
+  return { ...state, sessions: state.sessions.filter((x) => !drop.has(x.id)).map((x) => (shrink.has(x.id) ? { ...x, duration: shrink.get(x.id)! } : x)) };
+}
+
+/** vuelve cada sesión estirada a su mínimo (antes de recolocar nada) */
+export function unstretch(state: AppState, ctx: Ctx): AppState {
+  if (!state.sessions.some((x) => x.base != null && x.status === 'planned' && x.date >= ctx.today)) return state;
+  return {
+    ...state,
+    sessions: state.sessions.map((x) => {
+      if (x.base == null || x.status !== 'planned' || x.date < ctx.today) return x;
+      const { base, baseStart, ...rest } = x;
+      return { ...rest, duration: base, start: baseStart ?? rest.start };
+    }),
+  };
+}
+
+/** minutos que aún caben este mes en el área de la tarea (si tiene objetivo o límite) */
+function areaMinutesLeft(state: AppState, task: Task, date: string): number {
+  const area = areaOf(task);
+  const lim = state.areaTargets?.[area];
+  if (!lim) return Infinity;
+  const month = date.slice(0, 7);
+  const tasks = new Map(state.tasks.map((t) => [t.id, t]));
+  const used = state.sessions.filter((x) => x.date.slice(0, 7) === month && areaOf(tasks.get(x.taskId)) === area).reduce((a, x) => a + x.duration, 0);
+  return Math.max(0, lim.hours * 60 - used);
+}
+
+/**
+ * El mínimo es eso, un mínimo: si esa tarde sobra hueco, lo alargo (hasta el doble, +90 min como mucho)
+ * para que quede libre solo un margen de media hora y el resto sea para lo que te gusta.
+ */
+export function stretchFill(state: AppState, ctx: Ctx): AppState {
+  const p = state.profile;
+  if (!p) return state;
+  let s = state;
+  const tasks = new Map(s.tasks.map((t) => [t.id, t]));
+  const MAX_EXTRA = 120;
+  const bounds = (t: Task, w: Interval, nb: number) => ({
+    end: Math.min(w.end - BUFFER, t.before ?? 1440, SPORTY.test(t.title) ? SPORT_LATEST : 1440),
+    start: Math.max(w.start, t.after ?? 0, nb),
+  });
+  const update = (id: string, patch: Partial<Session>) => {
+    s = { ...s, sessions: s.sessions.map((o) => (o.id === id ? { ...o, ...patch } : o)) };
+  };
+  for (const d of rangeDays(ctx.today, addDays(ctx.today, 13))) {
+    const nb = notBeforeFor(d, ctx);
+    const ids = s.sessions
+      .filter((x) => x.date === d && x.status === 'planned' && !x.pinned && !x.fixed && x.start >= nb && stretchy(tasks.get(x.taskId)))
+      .sort((a, b) => a.start - b.start)
+      .map((x) => x.id);
+    if (!ids.length) continue;
+    const freeNow = () => freeWindows(p, d, s.sessions, nb).reduce((a, w) => a + (w.end - w.start), 0);
+    // 1) lo que está metido en un hueco sin sitio para crecer, al hueco más grande de ese día
+    for (const id of ids) {
+      const x = s.sessions.find((o) => o.id === id)!;
+      const t = tasks.get(x.taskId)!;
+      const wins = freeWindows(p, d, s.sessions.filter((o) => o.id !== id), nb);
+      const room = (w: Interval) => {
+        const b = bounds(t, w, nb);
+        return b.end - b.start;
+      };
+      const cur = wins.find((w) => w.start <= x.start && w.end >= x.start + x.duration);
+      if (cur && room(cur) >= x.duration + 15) continue;
+      const best = wins.filter((w) => room(w) >= x.duration + 15).sort((a, b) => room(b) - room(a))[0];
+      if (!best) continue;
+      const st = ceilTo(bounds(t, best, nb).start, STEP);
+      update(id, { start: st, baseStart: x.baseStart ?? x.start, base: x.base ?? x.duration });
+    }
+    // 2) por turnos de 15 min, hasta que solo quede libre el margen de media hora
+    for (let round = 0, grew = true; grew && round < 40; round++) {
+      grew = false;
+      for (const id of ids) {
+        if (freeNow() - 15 < FREE_RESERVE) break;
+        const x = s.sessions.find((o) => o.id === id)!;
+        const t = tasks.get(x.taskId)!;
+        const base = x.base ?? x.duration;
+        if (x.duration - base >= MAX_EXTRA || areaMinutesLeft(s, t, d) < 15) continue;
+        const win = freeWindows(p, d, s.sessions.filter((o) => o.id !== id), nb).find((w) => w.start <= x.start && w.end >= x.start + x.duration);
+        if (!win) continue;
+        const b = bounds(t, win, nb);
+        const common = { base, baseStart: x.baseStart ?? x.start };
+        if (x.start + x.duration + 15 <= b.end) update(id, { ...common, duration: x.duration + 15 });
+        else if (x.start - 15 >= b.start) update(id, { ...common, start: x.start - 15, duration: x.duration + 15 });
+        else continue;
+        grew = true;
+      }
+    }
+  }
+  for (const t of s.tasks.filter((x) => x.kind === 'flexible' && x.isProject && !x.archived)) s = trimProject(s, t);
+  return s;
+}
+
 /** Asegura que cada hábito tenga sus N sesiones esta semana y la siguiente. */
 export function ensureHabits(state: AppState, ctx: Ctx): AppState {
-  let s = state;
+  let s = unstretch(state, ctx);
   const ws0 = weekStart(ctx.today);
   for (const habit of s.tasks.filter((t) => t.kind === 'habito' && !t.archived)) {
     if (habit.timesPerMonth) {
@@ -503,7 +629,7 @@ export function ensureHabits(state: AppState, ctx: Ctx): AppState {
       s = { ...s, sessions: res.sessions };
     }
   }
-  return s;
+  return stretchFill(s, ctx);
 }
 
 /**
@@ -513,23 +639,29 @@ export function ensureHabits(state: AppState, ctx: Ctx): AppState {
 function areaRoom(state: AppState, task: Task, date: string): number {
   const area = areaOf(task);
   const lim = state.areaTargets?.[area];
-  if (!lim || lim.kind !== 'max') return Infinity;
+  // tu reparto manda: ni el objetivo ni el límite se sobrepasan al planificar
+  if (!lim) return Infinity;
   const month = date.slice(0, 7);
   const tasks = new Map(state.tasks.map((t) => [t.id, t]));
   const used = state.sessions.filter((x) => x.date.slice(0, 7) === month && areaOf(tasks.get(x.taskId)) === area).reduce((a, x) => a + x.duration, 0);
-  return Math.max(0, Math.floor((lim.hours * 60 - used) / Math.max(5, task.totalMinutes)));
+  const size = task.kind === 'flexible' ? task.sessionMinutes : task.totalMinutes;
+  return Math.max(0, Math.floor((lim.hours * 60 - used) / Math.max(5, size)));
 }
 
 /** Cambia todos los objetivos de golpe (una preferencia) y recoloca lo recurrente. */
 export function setAreaTargets(state: AppState, targets: Partial<Record<LifeArea, AreaTarget>>, preset: string | undefined, ctx: Ctx): Result {
   const areas = new Set([...Object.keys(state.areaTargets ?? {}), ...Object.keys(targets)]);
-  const ids = new Set(state.tasks.filter((t) => t.kind === 'habito' && areas.has(areaOf(t))).map((t) => t.id));
+  const movable = (t: Task) => (t.kind === 'habito' && !t.routine && t.role !== 'obligacion') || (t.kind === 'flexible' && !t.deadline);
+  const ids = new Set(state.tasks.filter((t) => movable(t) && areas.has(areaOf(t))).map((t) => t.id));
   let s: AppState = {
     ...state,
     areaTargets: { ...(state.areaTargets?.trabajo ? { trabajo: state.areaTargets.trabajo } : {}), ...targets },
     areaPreset: preset,
     sessions: state.sessions.filter((x) => !(ids.has(x.taskId) && x.status === 'planned' && !x.pinned && x.date >= ctx.today)),
   };
+  // con el nuevo reparto: primero lo recurrente y luego los proyectos sin fecha, sin pasarse de cada área
+  s = ensureHabits(s, ctx);
+  for (const t of s.tasks.filter((x) => ids.has(x.id) && x.kind === 'flexible')) s = replanMissing(s, t.id, ctx.today, ctx);
   s = ensureHabits(s, ctx);
   return { state: s, message: 'Listo: tus preferencias ya marcan cómo repartir tu tiempo libre.' };
 }
@@ -620,6 +752,11 @@ function pickColor(state: AppState, category: Task['category']): string | undefi
 }
 
 export function addTask(state: AppState, input: NewTaskInput, ctx: Ctx): Result {
+  const r = addTaskCore(unstretch(state, ctx), input, ctx);
+  return { ...r, state: stretchFill(r.state, ctx) };
+}
+
+function addTaskCore(state: AppState, input: NewTaskInput, ctx: Ctx): Result {
   const task: Task = {
     id: uid(),
     title: input.title.trim() || 'Sin título',
@@ -814,19 +951,24 @@ export function skipSession(state: AppState, id: string, ctx: Ctx): Result {
 }
 
 /** «Ponlo este día»: trae (o añade) una sesión de algo que ya tienes a ese día, en el mejor hueco. */
-export function scheduleOne(state: AppState, taskId: string, date: string, ctx: Ctx): Result {
+export function scheduleOne(state: AppState, taskId: string, date: string, ctx: Ctx, at?: { start: number; max: number }): Result {
   const p = state.profile;
   const task = state.tasks.find((t) => t.id === taskId);
   if (!p || !task) return { state };
   const next = state.sessions
     .filter((x) => x.taskId === taskId && x.status === 'planned' && x.date !== date && x.date >= ctx.today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0];
-  const dur = next?.duration ?? (task.kind === 'flexible' ? Math.min(task.sessionMinutes, task.totalMinutes) : task.totalMinutes);
+  const want = next?.base ?? next?.duration ?? (task.kind === 'flexible' ? Math.min(task.sessionMinutes, task.totalMinutes) : task.totalMinutes);
+  // en un hueco concreto: todo el hueco (menos un margen) si es algo que se puede alargar
+  const dur = at ? Math.max(15, Math.min(at.max - BUFFER, Math.max(want, at.max - FREE_RESERVE))) : want;
   const others = state.sessions.filter((x) => x.id !== next?.id);
-  const start = findSlot(p, date, others, dur, notBeforeFor(date, ctx), prefersLate(p, task));
+  const start = at ? at.start : findSlot(p, date, others, dur, notBeforeFor(date, ctx), prefersLate(p, task));
   if (start == null) return { state, message: `Ese día no queda un hueco de ${fmtDuration(dur)}. Prueba otro día.` };
   const msg = `Hecho: «${task.title}» ${fmtTo(date, ctx.today)} a las ${minToHm(start)}.`;
-  if (next) return { state: { ...state, sessions: [...others, { ...next, date, start, pinned: true }] }, message: msg };
+  if (next) {
+    const { base: _b, baseStart: _bs, ...clean } = next;
+    return { state: { ...state, sessions: [...others, { ...clean, date, start, duration: dur, pinned: true }] }, message: msg };
+  }
   return { state: { ...state, sessions: [...state.sessions, { id: uid(), taskId, date, start, duration: dur, status: 'planned', pinned: true }] }, message: msg };
 }
 
@@ -1054,6 +1196,13 @@ export function moveSession(state: AppState, id: string, date: string, start: nu
   const inBusy =
     p && baseBusy(p, date).some((b) => b.start < start + moved.duration && start < b.end && b.start > 0 && b.end < 1440);
   let message = `Movido ${fmtTo(date, ctx.today)} a las ${minToHm(start)} •`;
+  // lo que choque y se pueda mover, lo recoloco yo (así mover una roca no deja nada encima)
+  const bumped = others.filter((x) => x.date === date && x.status === 'planned' && !x.pinned && !x.fixed && x.start < start + moved.duration && start < x.start + x.duration);
+  if (bumped.length) {
+    for (const b of bumped) s = autoMove(s, b.id, ctx).state;
+    const names = bumped.map((b) => s.tasks.find((t) => t.id === b.taskId)?.title).filter(Boolean);
+    return { state: s, message: `${message} He recolocado ${names.map((n) => `«${n}»`).join(', ')} para hacerle sitio.` };
+  }
   if (clash) {
     const other = s.tasks.find((t) => t.id === clash.taskId);
     message += ` Ojo: coincide con «${other?.title ?? 'otra cosa'}».`;

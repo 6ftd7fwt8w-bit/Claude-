@@ -34,10 +34,12 @@ describe('aplazar preguntando cuánto has avanzado', () => {
     const a = proj(base(), 4 * 60, addDays(TODAY, 30));
     const first = a.state.sessions.filter((x) => x.taskId === a.task.id).sort((x, y) => x.date.localeCompare(y.date) || x.start - y.start)[0];
     const r = postponeWithProgress(a.state, first.id, 0.5, ctx);
-    expect(r.message).toMatch(/\+13 %/);
-    expect(urgencyOf(r.state, r.state.tasks[0], TODAY).pct).toBeCloseTo(30 / 240, 2);
+    // la sesión puede haberse alargado para aprovechar el hueco: la mitad de lo que dure
+    const half = Math.max(5, Math.round((first.duration * 0.5) / 5) * 5);
+    expect(r.message).toMatch(new RegExp(`\\+${Math.max(1, Math.round((half / 240) * 100))} %`));
+    expect(urgencyOf(r.state, r.state.tasks[0], TODAY).pct).toBeCloseTo(half / 240, 2);
     const planned = r.state.sessions.filter((x) => x.taskId === a.task.id && x.status === 'planned').reduce((m, x) => m + x.duration, 0);
-    expect(planned).toBe(240 - 30);
+    expect(planned).toBe(240 - half);
     expect(r.state.tasks[0].postponed).toBe(1);
   });
 });

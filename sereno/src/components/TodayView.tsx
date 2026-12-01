@@ -286,9 +286,6 @@ export function TodayView(props: Props) {
           {showTomorrow ? '‹ Volver a hoy' : 'Ver mañana ›'}
         </button>
       </div>
-      <p className="muted small section-sub">
-        {showTomorrow ? 'Así pinta mañana. Toca una tarea para verla o moverla.' : 'Toca una tarea para marcarla como hecha o editarla. El círculo de la derecha la marca de un toque.'}
-      </p>
       <div className="card today-agenda">
         {showTomorrow ? (
           <DayAgenda key="manana" state={state} date={tomorrow} onTap={props.onTap} onToggle={props.onTap} onDrop={props.onDrop} />

@@ -5,7 +5,20 @@
  *  - Aspiraciones recurrentes: azul. Banalidades: morado. Lo demás: el color de su categoría.
  */
 import type { AppState, Task } from '../types';
-import { catById } from '../types';
+import { catById, type LifeArea } from '../types';
+import { areaOf } from './areaOf';
+/** colores de las áreas (los mismos que en Armonía) */
+export const AREA_COLOR: Record<LifeArea, string> = {
+  trabajo: '#C2834F',
+  proyectos: '#6B8BE6',
+  relaciones: '#E8608A',
+  salud: '#4FB08A',
+  cuidado: '#4FBCD0',
+  ocio: '#9C7AE2',
+  banalidades: '#B58BE6',
+  hogar: '#93B95E',
+  basicos: '#9AA3B2',
+};
 import { doneMinutes, firstPlanned, replanMissing, postponeSession, type Ctx, type Result } from './scheduler';
 import { diffDays, fmtDuration } from './time';
 
@@ -53,7 +66,8 @@ export function urgencyOf(state: AppState, t: Task, today: string): { level: Urg
 export function colorOf(state: AppState, t: Task | undefined, today: string): string {
   if (!t) return '#8797AD';
   if (isProjectTask(t)) return URGENCY_COLOR[urgencyOf(state, t, today).level];
-  return catById(t.category).color;
+  // el mismo color que su área en Armonía (salud, relaciones, ocio…)
+  return AREA_COLOR[areaOf(t)] ?? catById(t.category).color;
 }
 
 /**
