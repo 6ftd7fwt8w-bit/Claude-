@@ -31,11 +31,13 @@
     var cache = null;
     function load(shop) {
       if (cache) return cache;
-      var key = 'vlh_reviews_v4';
-      try { var c = JSON.parse(sessionStorage.getItem(key) || 'null'); if (c && Date.now() - c.t < 600000) { cache = Promise.resolve(c.r); return cache; } } catch (e) {}
+      var key = 'vlh_reviews_v5';
+      try { var c = JSON.parse(sessionStorage.getItem(key) || 'null'); if (c && Date.now() - c.t < 120000) { cache = Promise.resolve(c.r); return cache; } } catch (e) {}
       var base = 'https://cdn.judge.me/reviews/all_reviews_js_based?widget_type=review-widget&sort_by=created_at&sort_dir=desc&platform=shopify&shop_domain=' + encodeURIComponent(shop) + '&review_type=';
       // Judge.me devuelve 5 por página: se piden todas las páginas
-      var page = function (t, n) { return fetch(base + t + '&page=' + n).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); };
+      // Marca de tiempo (cambia cada 2 min) para que Judge.me no devuelva una lista guardada de hace 20 min
+      var bust = Math.floor(Date.now() / 120000);
+      var page = function (t, n) { return fetch(base + t + '&page=' + n + '&_v=' + bust, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }); };
       var get = function (t) {
         return page(t, 1).then(function (d) {
           var total = Math.min((d.pagination && d.pagination.total_pages) || 1, 30), reqs = [];
