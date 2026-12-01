@@ -492,6 +492,15 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Al añadir algo puntual, lo que choque se recoloca y lo que había sugerido Sereno se quita |
 | ✅ | Calendario final de la encuesta: «Provisional: se reajusta solo cada vez que añades algo, para que todo encaje» |
 
+## 29. Novedades v29: Armonía más visual
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Arriba, **tu nivel de armonía** con su personaje (🎋 Bambú zen, 🌿 En equilibrio, 🌱 Aprendiz, 🌰 Intentándolo), una nota de 0 a 100 y el porqué en una línea («Bien en proyectos; flojo en relaciones») |
+| ✅ | Barras de cada área con **dos tonos**: el claro es lo planificado y el fuerte lo hecho; al lado «2 h de 12 h · meta 20 h» |
+| ✅ | Ideas compactas y con gracia para las áreas flojas («¿Nada planeado con los tuyos? Ideas:»), 2 por área y «+ La tuya» para añadir la tuya |
+| ✅ | «Prioriza» en una sola fila deslizable |
+
 ---
 
 ## Hoja de ruta técnica

@@ -440,6 +440,10 @@ export default function App() {
                 say('Cambiado de área. Las cuentas ya están al día.');
               }}
               onAdd={(t) => say(act((st, ctx) => addTask(st, t, ctx)))}
+              onAddOwn={(area) => {
+                setCapture({ preset: { kind: 'repite', role: area === 'banalidades' ? 'banalidad' : 'aspiracion' } });
+                setModal('capture');
+              }}
               onEditTask={(t) => {
                 if (t.kind === 'flexible') setOpenedId(t.id);
                 else {

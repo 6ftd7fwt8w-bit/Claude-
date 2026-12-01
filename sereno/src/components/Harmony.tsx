@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { AppState, AreaTarget, CategoryId, LifeArea, Task } from '../types';
 import type { NewTaskInput } from '../lib/scheduler';
-import { AREAS, AREA_IDS, FREE_AREAS, areaOf, PRESETS, areaMinutes, freeLeftThisMonth, monthFreeMinutes, monthRange, targetStatus, targetsFromPct } from '../lib/areas';
+import { AREAS, AREA_IDS, FREE_AREAS, areaOf, PRESETS, areaMinutes, monthFreeMinutes, monthRange, targetsFromPct } from '../lib/areas';
 import { fmtDuration } from '../lib/time';
 import { CatIcon, Icon, type IconName } from './Icons';
 import { Sheet } from './ui';
@@ -55,6 +55,7 @@ export function Harmony({
   onReassign,
   onEditTask,
   onAdd,
+  onAddOwn,
 }: {
   state: AppState;
   today: string;
@@ -62,6 +63,7 @@ export function Harmony({
   onReassign: (taskId: string, patch: { category: CategoryId; role?: Task['role'] }) => void;
   onEditTask: (t: Task) => void;
   onAdd: (t: NewTaskInput) => void;
+  onAddOwn: (area: LifeArea) => void;
 }) {
   const [area, setArea] = useState<LifeArea | null>(null);
   const [manual, setManual] = useState(false);
@@ -70,18 +72,36 @@ export function Harmony({
   const plan = areaMinutes(state, from, to, 'plan', today);
   const done = areaMinutes(state, from, to, 'done', today);
   const free = monthFreeMinutes(state, month);
-  const left = freeLeftThisMonth(state, today);
   // las prioridades, en tu tiempo libre (el trabajo y los cuidados básicos van aparte)
   const data = FREE_AREAS.map((id) => ({ id, min: plan[id] })).filter((d) => d.min > 0);
   const total = data.reduce((a, d) => a + d.min, 0);
   const ranked = [...data].sort((a, b) => b.min - a.min);
-  const goal = (id: LifeArea) => state.areaTargets?.[id];
+  const targets = state.areaTargets && Object.keys(state.areaTargets).length ? state.areaTargets : targetsFromPct(PRESETS[0].pct, free);
+  const lvl = harmonyLevel(today, plan, done, targets);
   const ideas = monthIdeas(state, today, plan, free);
+  const groups = FREE_AREAS.map((a) => ({ area: a, list: ideas.filter((x) => x.area === a) }))
+    .filter((g) => g.list.length)
+    .sort((a, b) => b.list[0].deficit - a.list[0].deficit)
+    .slice(0, 3);
 
   return (
     <>
+      <section className={`card harmony-status lv-${lvl.id}`}>
+        <span className="hs-char" aria-hidden="true">
+          {lvl.emoji}
+        </span>
+        <span className="grow">
+          <small>Tu nivel de armonía</small>
+          <strong>{lvl.name}</strong>
+          <em>{lvl.why}</em>
+        </span>
+        <span className="hs-score" style={{ '--p': `${lvl.score}%` } as CSSProperties}>
+          <b>{lvl.score}</b>
+        </span>
+      </section>
+
       <section className="card harmony-hero">
-        <Donut data={ranked} total={total} label="este mes" />
+        <Donut data={ranked} total={total} label="planificadas" />
         <ul className="hh-legend">
           {ranked.map((d) => (
             <li key={d.id}>
@@ -90,71 +110,58 @@ export function Harmony({
               <b>{Math.round((d.min / total) * 100)} %</b>
             </li>
           ))}
-          {ranked.length === 0 && <li className="muted small">Aún no hay nada planificado este mes.</li>}
+          {ranked.length === 0 && <li className="muted small">Nada planificado este mes.</li>}
         </ul>
       </section>
 
-      <div className="free-hours">
-        <span>
-          <b>{Math.round(free / 60)} h</b>
-          <small>libres al mes</small>
-        </span>
-        <span>
-          <b>{Math.round(left / 60)} h</b>
-          <small>te quedan libres este mes</small>
-        </span>
-      </div>
-
-      <section className="card">
-        <p className="h3">¿Qué te apetece priorizar?</p>
-        <div className="presets">
-          {PRESETS.map((pr) => (
-            <button key={pr.id} className={`preset ${state.areaPreset === pr.id ? 'on' : ''}`} onClick={() => onPreset(targetsFromPct(pr.pct, free), pr.id)}>
-              <Icon name={pr.icon as IconName} size={18} />
-              {pr.label}
-            </button>
+      {groups.length > 0 && (
+        <section className="card ideas-card">
+          {groups.map((g) => (
+            <div key={g.area} className="idea-group" style={{ '--c': AREAS[g.area].color } as CSSProperties}>
+              <p className="idea-q">{IDEA_QUESTION[g.area]}</p>
+              <div className="idea-chips">
+                {g.list.slice(0, 2).map((x) => (
+                  <button key={x.idea.title} className="idea-chip" onClick={() => onAdd(x.input)} title={`${x.times}× semana · ${fmtDuration(x.minutes)}`}>
+                    + {x.idea.title}
+                  </button>
+                ))}
+                <button className="idea-chip own" onClick={() => onAddOwn(g.area)}>
+                  + La tuya
+                </button>
+              </div>
+            </div>
           ))}
-          <button className={`preset manual ${state.areaPreset === 'manual' ? 'on' : ''}`} onClick={() => setManual(true)}>
-            <Icon name="balance" size={18} />
-            Ajustar a mano
-          </button>
-        </div>
-      </section>
-
-      {ideas.length > 0 && (
-        <section className="card">
-          <p className="h3">Para completar tu mes</p>
-          <div className="gap-sug">
-            {ideas.map((x) => (
-              <button key={x.idea.title} className="gap-sug-item" style={{ '--c': AREAS[x.area].color } as CSSProperties} onClick={() => onAdd(x.input)}>
-                <span className="hrow-ico" style={{ '--c': AREAS[x.area].color } as CSSProperties}>
-                  <Icon name={AREAS[x.area].icon as IconName} size={16} />
-                </span>
-                <span className="grow">
-                  <strong>{x.idea.title}</strong>
-                  <small>
-                    {x.times}× semana · {fmtDuration(x.minutes)} · faltan {Math.round(x.deficit / 60)} h de {AREAS[x.area].label.toLowerCase()}
-                  </small>
-                </span>
-                <span className="sa-mine-add">+</span>
-              </button>
-            ))}
-          </div>
         </section>
       )}
 
+      <div className="presets-row" role="group" aria-label="Prioriza">
+        {PRESETS.map((pr) => (
+          <button key={pr.id} className={`preset ${state.areaPreset === pr.id ? 'on' : ''}`} onClick={() => onPreset(targetsFromPct(pr.pct, free), pr.id)}>
+            <Icon name={pr.icon as IconName} size={16} />
+            {pr.label}
+          </button>
+        ))}
+        <button className={`preset manual ${state.areaPreset === 'manual' ? 'on' : ''}`} onClick={() => setManual(true)}>
+          <Icon name="balance" size={16} />A mano
+        </button>
+      </div>
+
       <section className="card">
-        <p className="h3">Tus áreas</p>
+        <div className="areas-head">
+          <p className="h3">Tus áreas</p>
+          <span className="bar-legend">
+            <i className="done" /> hecho <i className="plan" /> planificado
+          </span>
+        </div>
         <div className="harmony-rows">
           {FREE_AREAS.map((id) => {
             const a = AREAS[id];
-            const t = goal(id);
-            const st = targetStatus(plan[id], t);
-            // la barra: solo lo hecho (✓). Al lado, las horas planificadas
-            const max = Math.max(1, plan[id], (t?.hours ?? 0) * 60);
-            const pctDone = Math.round((done[id] / max) * 100);
+            const t = targets[id];
+            const goalMin = (t?.hours ?? 0) * 60;
+            const max = Math.max(1, plan[id], goalMin);
+            const over = t?.kind === 'max' && plan[id] > goalMin;
             return (
-              <button key={id} className={`harmony-row ${st?.over ? 'over' : ''}`} style={{ '--c': a.color } as CSSProperties} onClick={() => setArea(id)}>
+              <button key={id} className={`harmony-row ${over ? 'over' : ''}`} style={{ '--c': a.color } as CSSProperties} onClick={() => setArea(id)}>
                 <span className="hrow-ico">
                   <Icon name={a.icon as IconName} size={16} />
                 </span>
@@ -162,16 +169,16 @@ export function Harmony({
                   <span className="hrow-top">
                     <strong>{a.label}</strong>
                     <small>
-                      <b>{pctDone} %</b> · {plan[id] ? fmtDuration(plan[id]) : '0 h'} plan.
-                      {t ? ` / ${t.hours} h${t.kind === 'max' ? ' máx.' : ''}` : ''}
+                      <b>{fmtH(done[id])}</b> de {fmtH(plan[id])}
+                      {t ? ` · meta ${t.hours} h` : ''}
                     </small>
                   </span>
-                  <span className="hrow-bar">
-                    <span style={{ width: `${Math.min(100, pctDone)}%` }} />
-                    {t && <i className={t.kind} style={{ left: `${Math.min(100, ((t.hours * 60) / max) * 100)}%` }} />}
+                  <span className="hrow-bar dual">
+                    <span className="plan" style={{ width: `${Math.min(100, (plan[id] / max) * 100)}%` }} />
+                    <span className="done" style={{ width: `${Math.min(100, (done[id] / max) * 100)}%` }} />
+                    {t && <i className={t.kind} style={{ left: `${Math.min(100, (goalMin / max) * 100)}%` }} />}
                   </span>
                 </span>
-                <span className="set-chev">›</span>
               </button>
             );
           })}
@@ -211,6 +218,55 @@ export function Harmony({
   );
 }
 
+const fmtH = (m: number) => (m <= 0 ? '0 h' : m < 60 ? `${m} min` : `${Math.round((m / 60) * 10) / 10} h`.replace('.', ','));
+
+/** la pregunta con gracia de cada área que va floja */
+const IDEA_QUESTION: Partial<Record<LifeArea, string>> = {
+  relaciones: '¿Nada planeado con los tuyos? Ideas:',
+  salud: '¿El cuerpo pide guerra? Ideas:',
+  cuidado: '¿Y tu rato para ti? Ideas:',
+  ocio: '¿Aficiones en pausa? Ideas:',
+  banalidades: '¿Ni un capricho este mes? Ideas:',
+  hogar: '¿La casa pide auxilio? Ideas:',
+  proyectos: '¿Tus proyectos cogiendo polvo? Ideas:',
+};
+
+/** El nivel de armonía: cómo vas este mes en lo planificado y en lo hecho frente a tu reparto */
+const LEVELS = [
+  { id: 'zen', min: 80, emoji: '🎋', name: 'Bambú zen' },
+  { id: 'equilibrio', min: 60, emoji: '🌿', name: 'En equilibrio' },
+  { id: 'aprendiz', min: 35, emoji: '🌱', name: 'Aprendiz' },
+  { id: 'semilla', min: 0, emoji: '🌰', name: 'Intentándolo' },
+];
+function harmonyLevel(today: string, plan: Record<LifeArea, number>, done: Record<LifeArea, number>, targets: Partial<Record<LifeArea, AreaTarget>>) {
+  const last = Number(monthRange(today.slice(0, 7))[1].slice(8));
+  const elapsed = Math.max(0, Number(today.slice(8)) - 1) / last;
+  const scored = FREE_AREAS.filter((a) => targets[a] && targets[a]!.kind !== 'max').map((a) => {
+    const goal = targets[a]!.hours * 60;
+    const planned = Math.min(1, plan[a] / Math.max(1, goal));
+    const expected = goal * elapsed;
+    // a principio de mes manda lo planificado; según avanza, lo hecho
+    const did = expected < 60 ? planned : Math.min(1, done[a] / expected);
+    return { a, v: 0.5 * planned + 0.5 * did };
+  });
+  const banal = targets.banalidades;
+  const penalty = banal && banal.kind === 'max' && plan.banalidades > banal.hours * 60 ? 10 : 0;
+  const score = scored.length ? Math.max(0, Math.round((scored.reduce((x, y) => x + y.v, 0) / scored.length) * 100) - penalty) : 0;
+  const lvl = LEVELS.find((l) => score >= l.min)!;
+  const sorted = [...scored].sort((x, y) => y.v - x.v);
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  const why =
+    !scored.length
+      ? 'Elige qué priorizar y te digo cómo vas.'
+      : best && worst && best.a !== worst.a && worst.v < 0.5
+        ? `Bien en ${AREAS[best.a].label.toLowerCase()}; flojo en ${AREAS[worst.a].label.toLowerCase()}.`
+        : score >= 80
+          ? 'Todo al día. Así da gusto.'
+          : 'Vas bien, pero aún hay hueco para más.';
+  return { ...lvl, score, why };
+}
+
 /** Ideas para cada área que va por detrás de tu reparto (o a cero), con lo que haría falta para llegar este mes */
 const IDEAS: Partial<Record<LifeArea, { title: string; category: CategoryId; role?: Task['role'] }[]>> = {
   relaciones: [
@@ -220,19 +276,32 @@ const IDEAS: Partial<Record<LifeArea, { title: string; category: CategoryId; rol
   ],
   salud: [
     { title: 'Caminar', category: 'bienestar' },
+    { title: 'Nadar', category: 'bienestar' },
     { title: 'Estiramientos', category: 'bienestar' },
   ],
   cuidado: [
     { title: 'Leer', category: 'autocuidado' },
+    { title: 'Baño relajante', category: 'autocuidado' },
     { title: 'Un rato para mí', category: 'autocuidado' },
   ],
   ocio: [
     { title: 'Tocar un instrumento', category: 'aficiones', role: 'aspiracion' },
     { title: 'Dibujar', category: 'aficiones', role: 'aspiracion' },
+    { title: 'Hacer fotos', category: 'aficiones', role: 'aspiracion' },
   ],
-  banalidades: [{ title: 'Ver una serie', category: 'aficiones', role: 'banalidad' }],
-  hogar: [{ title: 'Ordenar la casa', category: 'hogar' }],
-  proyectos: [{ title: 'Avanzar en mi proyecto', category: 'proyectos', role: 'aspiracion' }],
+  banalidades: [
+    { title: 'Ver una serie', category: 'aficiones', role: 'banalidad' },
+    { title: 'Videojuegos', category: 'aficiones', role: 'banalidad' },
+    { title: 'Puzles', category: 'aficiones', role: 'banalidad' },
+  ],
+  hogar: [
+    { title: 'Ordenar la casa', category: 'hogar' },
+    { title: 'Cocinar algo rico', category: 'hogar' },
+  ],
+  proyectos: [
+    { title: 'Avanzar en mi proyecto', category: 'proyectos', role: 'aspiracion' },
+    { title: 'Aprender algo nuevo', category: 'proyectos', role: 'aspiracion' },
+  ],
 };
 
 function monthIdeas(state: AppState, today: string, plan: Record<LifeArea, number>, free: number) {
@@ -247,15 +316,12 @@ function monthIdeas(state: AppState, today: string, plan: Record<LifeArea, numbe
     .filter((x) => x.deficit >= 60)
     .sort((a, b) => b.deficit - a.deficit);
   const out: { area: LifeArea; idea: { title: string; category: CategoryId; role?: Task['role'] }; deficit: number; times: number; minutes: number; input: NewTaskInput }[] = [];
-  // una idea por área; si hay menos de 3 áreas, una segunda de las que más faltan
-  for (let pass = 0; pass < 2 && out.length < 3; pass++) {
-    for (const x of short) {
-      if (out.length >= 3 && pass > 0) break;
-      const idea = (IDEAS[x.area] ?? []).filter((i) => !have.has(i.title.toLowerCase()) && !out.some((o) => o.idea.title === i.title))[0];
-      if (!idea || (pass === 0 && out.some((o) => o.area === x.area))) continue;
+  // hasta 3 ideas por área floja
+  for (const x of short) {
+    for (const idea of (IDEAS[x.area] ?? []).filter((i) => !have.has(i.title.toLowerCase())).slice(0, 3)) {
       const perWeek = x.deficit / weeks;
       const minutes = perWeek >= 180 ? 60 : 30;
-      const times = Math.max(1, Math.min(3, Math.round(perWeek / minutes / (pass ? 2 : 1))));
+      const times = Math.max(1, Math.min(3, Math.round(perWeek / minutes)));
       out.push({
         area: x.area,
         idea,
