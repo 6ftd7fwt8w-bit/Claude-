@@ -12,6 +12,9 @@ export function hydrate(raw: unknown): AppState {
   const s = { ...base, ...(raw as Partial<AppState>) };
   if (s.profile) s.profile = { ...DEFAULT_PROFILE, ...s.profile };
   s.equipped = { ...base.equipped, ...s.equipped };
+  // comer, cenar, ducha, dormir… pasan a «Cuidados básicos» (no cuentan en el reparto)
+  s.tasks = (s.tasks ?? []).map((t) => (t.category !== 'basicos' && t.role === 'obligacion' && /^(comer|comida|almuerzo|cenar|cena|desayun|ducha|dormir|aseo)/i.test(t.title.trim()) ? { ...t, category: 'basicos', color: undefined } : t));
+  if (!s.palette) s.palette = 'bosque';
   return s;
 }
 

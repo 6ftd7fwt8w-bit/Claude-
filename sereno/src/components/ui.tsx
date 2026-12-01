@@ -414,6 +414,19 @@ export function PossibleDays({ value, onChange, hint = 'Marca los días que te v
   return (
     <div className="possible-days">
       <DayPicker value={value} onChange={onChange} />
+      <div className="days-quick">
+        {(
+          [
+            ['Entre semana', [1, 2, 3, 4, 5]],
+            ['Findes', [6, 0]],
+            ['Cualquier día', []],
+          ] as [string, number[]][]
+        ).map(([l, v]) => (
+          <button key={l} type="button" className={`dq ${value.length === v.length && v.every((d) => value.includes(d)) ? 'on' : ''}`} onClick={() => onChange(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
       <small className="days-hint">{hint}</small>
     </div>
   );

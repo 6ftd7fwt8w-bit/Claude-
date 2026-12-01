@@ -119,6 +119,7 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
           extras={eq.extras}
         />
         <p className="bonsai-msg">{bonsaiMessage(st.leaves.length, st.buds)}</p>
+        <p className="muted small">Crece solo con lo que marcas como hecho ✓.</p>
         {isCurrent && st.buds > 0 && <p className="muted small">Los puntitos son hojas que aún pueden crecer este mes.</p>}
         <button className="btn soft" onClick={() => setShop(true)}>
           🛍️ Decorar tu bonsái · {state.drops} 💧
@@ -156,7 +157,12 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
             </button>
           </div>
         </div>
-        <p className="muted small">Lo que has hecho de verdad. La barra se llena hasta el objetivo (o el límite) que pusiste en Proyectos.</p>
+        <p className="bonsai-note">
+          <Icon name="check" size={16} />
+          <span>
+            Aquí solo cuenta lo que <b>marcas como hecho</b>. Lo planificado (lo que ves en Proyectos y en Armonía) se suma cuando lo completas. La barra se llena hasta tu objetivo.
+          </span>
+        </p>
         <div className="balance">
           {AREA_IDS.filter((id) => id !== 'trabajo' || done[id] > 0).map((id) => {
             const a = AREAS[id];

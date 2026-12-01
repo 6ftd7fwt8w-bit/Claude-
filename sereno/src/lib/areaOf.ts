@@ -10,6 +10,7 @@ export const AREA_IDS: LifeArea[] = ['trabajo', 'proyectos', 'relaciones', 'salu
 export function areaOf(t: Pick<Task, 'category' | 'role'> | undefined): LifeArea {
   if (!t) return 'ocio';
   if (t.role === 'banalidad') return 'banalidades';
+  if (t.category === 'basicos') return 'basicos';
   switch (t.category) {
     case 'trabajo':
       return 'trabajo';

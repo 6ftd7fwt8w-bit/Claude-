@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react';
-import type { AppState, AreaTarget, CategoryId, LifeArea, Task } from '../types';
-import { Harmony } from './Harmony';
+import type { AppState, Task } from '../types';
 import { catById } from '../types';
 import { firstPlanned } from '../lib/scheduler';
-import { ASPIRATION_COLOR, BANAL_COLOR, URGENCY_COLOR, URGENCY_TEXT, colorOf, isProjectTask, urgencyOf, type Urgency } from '../lib/kinds';
+import { URGENCY_COLOR, URGENCY_TEXT, colorOf, isProjectTask, urgencyOf, type Urgency } from '../lib/kinds';
 import { addDays, fmtDuration, fmtRelative, fmtShort, minToHm, weekStart } from '../lib/time';
 import { timesLabel } from '../lib/suggestions';
 import { CatIcon, Icon } from './Icons';
@@ -17,13 +16,7 @@ export function ProjectsView({
   onOpen,
   onEdit,
   onAdd,
-  onTarget,
-  onPreset,
-  onReassign,
 }: {
-  onTarget: (area: LifeArea, t: AreaTarget | null) => void;
-  onPreset: (targets: Partial<Record<LifeArea, AreaTarget>>, preset: string) => void;
-  onReassign: (taskId: string, patch: { category: CategoryId; role?: Task['role'] }) => void;
   state: AppState;
   today: string;
   onOpen: (t: Task) => void;
@@ -49,7 +42,6 @@ export function ProjectsView({
         <h1>Proyectos y aficiones</h1>
       </header>
 
-      <Harmony state={state} today={today} onTarget={onTarget} onPreset={onPreset} onReassign={onReassign} onEditTask={(t) => (t.kind === 'flexible' ? onOpen(t) : onEdit(t))} />
 
       <section className="section">
         <h2 className="section-title">Tus proyectos</h2>
@@ -124,7 +116,7 @@ export function ProjectsView({
         {retos.length === 0 && <p className="muted small">Cosas que haces cada semana para mejorar: nadar, abdominales, inglés… Añádelas con «Añadir tarea».</p>}
         <div className="habit-grid">
           {retos.map((t) => (
-            <HabitTile key={t.id} t={t} done={weekDone(t)} color={ASPIRATION_COLOR} onClick={() => onEdit(t)} />
+            <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
           ))}
         </div>
         <AddBtn label="Añadir reto" onClick={() => onAdd({ kind: 'repite', role: 'aspiracion' })} />
@@ -135,7 +127,7 @@ export function ProjectsView({
         <p className="muted small">Lo que haces porque sí. Sin culpa, que está científicamente justificado.</p>
         <div className="habit-grid">
           {banal.map((t) => (
-            <HabitTile key={t.id} t={t} done={weekDone(t)} color={BANAL_COLOR} onClick={() => onEdit(t)} />
+            <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
           ))}
         </div>
         <AddBtn label="Añadir banalidad" onClick={() => onAdd({ kind: 'repite', role: 'banalidad' })} />

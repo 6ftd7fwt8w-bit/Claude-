@@ -17,10 +17,13 @@ export const PALETTES: Palette[] = [
   { id: 'lima', name: 'Lima y grafito', swatch: ['#ecedee', '#3a3d42', '#1c1e21', '#d2f30e'], bar: '#ecedee' },
 ];
 
-export function applyPalette(id: PaletteId | undefined): void {
-  const p = PALETTES.find((x) => x.id === id) ?? PALETTES[0];
+/** Paleta (verde por defecto) y modo día/noche (si no se elige, el del sistema) */
+export function applyPalette(id: PaletteId | undefined, theme?: 'dia' | 'noche'): void {
+  const p = PALETTES.find((x) => x.id === id) ?? PALETTES[1];
   document.documentElement.dataset.palette = p.id;
+  if (theme) document.documentElement.dataset.theme = theme === 'noche' ? 'dark' : 'light';
+  else delete document.documentElement.dataset.theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+  const dark = theme ? theme === 'noche' : window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   if (meta) meta.setAttribute('content', dark ? (p.id === 'calma' ? '#0e1630' : '#131b18') : p.bar);
 }

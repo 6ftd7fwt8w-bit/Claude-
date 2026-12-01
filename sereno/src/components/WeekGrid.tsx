@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { bedEff, sessionsOn } from '../lib/scheduler';
-import { ASPIRATION_COLOR, BANAL_COLOR, ROCK_COLORS, URGENCY_COLOR, WORK_COLOR, colorOf } from '../lib/kinds';
+import { WORK_COLOR, colorOf } from '../lib/kinds';
 import { addDays, minToHm } from '../lib/time';
 import { baseBlocks, type Block } from './DayAgenda';
+import { CATEGORIES, catById } from '../types';
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const isWeekend = (d: string) => [0, 6].includes(new Date(`${d}T12:00`).getDay());
@@ -137,7 +138,7 @@ export function WeekGrid({
                   type="button"
                   key={`${b.kind}${b.start}`}
                   className={`wg-ev ${b.kind === 'relax' ? 'relax' : 'rock'}`}
-                  style={{ top: y(b.start), height: Math.max(8, y(b.end) - y(b.start) - 1), '--c': b.kind === 'work' ? WORK_COLOR : b.kind === 'meal' ? ROCK_COLORS[1] : '#8E7AD8' } as CSSProperties}
+                  style={{ top: y(b.start), height: Math.max(8, y(b.end) - y(b.start) - 1), '--c': b.kind === 'work' ? WORK_COLOR : b.kind === 'meal' ? catById('basicos').color : '#8E7AD8' } as CSSProperties}
                   title={`${b.label} ${minToHm(b.start)}–${minToHm(b.end)}`}
                   onClick={() => onTapBlock?.(d, b, b.start)}
                   aria-label={`${b.label} ${minToHm(b.start)}–${minToHm(b.end)}`}
@@ -191,22 +192,24 @@ export function WeekGrid({
   );
 }
 
-/** Qué significa cada color */
-export function ColorLegend({ compact }: { compact?: boolean }) {
+/** Qué significa cada color: una por categoría (las que usas), proyectos en semáforo y rocas rayadas */
+export function ColorLegend({ compact, state }: { compact?: boolean; state?: AppState }) {
+  const used = state ? new Set(state.tasks.filter((t) => !t.archived && !isProjectTaskLite(t)).map((t) => t.category)) : null;
+  const cats = CATEGORIES.filter((c) => !used || used.has(c.id));
   return (
     <div className={`legend2 ${compact ? 'compact' : ''}`}>
+      {cats.map((c) => (
+        <span key={c.id}>
+          <i className="lg2" style={{ '--c': c.color } as CSSProperties} /> {c.label}
+        </span>
+      ))}
       <span>
-        <i className="lg2 rock" style={{ '--c': ROCK_COLORS[0] } as CSSProperties} /> Rocas (no se mueven)
+        <i className="lg2 rock" style={{ '--c': '#8797AD' } as CSSProperties} /> Rayado: rocas (no se mueven)
       </span>
       <span>
-        <i className="lg2" style={{ '--c': ASPIRATION_COLOR } as CSSProperties} /> Tus retos
-      </span>
-      <span>
-        <i className="lg2" style={{ '--c': BANAL_COLOR } as CSSProperties} /> Banalidades
-      </span>
-      <span>
-        <i className="lg2 grad" style={{ background: `linear-gradient(90deg, ${URGENCY_COLOR.verde}, ${URGENCY_COLOR.amarillo}, ${URGENCY_COLOR.rojo})` }} /> Proyectos: verde = hay margen, rojo = ¡ya!
+        <i className="lg2 urg" /> Proyectos: verde = hay margen, rojo = ¡ya!
       </span>
     </div>
   );
 }
+const isProjectTaskLite = (t: { kind: string; isProject?: boolean; category: string }) => t.kind === 'flexible' && (t.isProject || t.category === 'proyectos');

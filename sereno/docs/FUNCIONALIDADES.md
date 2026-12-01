@@ -448,6 +448,21 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Calendario semanal: mantén pulsada una tarea y arrástrala a otro día u hora |
 | ✅ | En Hoy, junto a «Tu día», botón «Ver mañana ›» (vuelve a hoy al cambiar de pestaña) |
 
+## 26. Novedades v26: pestaña Armonía, colores por categoría y modo día/noche
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Nueva pestaña **Armonía**: el gráfico de tu mes en grande, tus horas libres, preferencias de un toque y tus áreas (tócalas para ver sus tareas y reasignarlas). Proyectos queda solo con tus listas |
+| ✅ | **Ajustar a mano** como un botón más: es un pastel de 100 %; para subir algo hay que bajar otra cosa (te dice cuánto queda por repartir y en horas) |
+| ✅ | Nueva categoría **Cuidados básicos** (comer, cenar, ducha, dormir): no cuenta en el reparto ni llena «Casa y gestiones». Lo que ya tenías se pasa solo |
+| ✅ | Colores homogéneos: cada tarea, del color de su categoría en todas partes; solo los proyectos van con su semáforo. La leyenda enseña tus categorías |
+| ✅ | Modo **Día / Noche** en la pantalla principal; la paleta se elige en Ajustes y por defecto es la verde |
+| ✅ | Banalidades: se pregunta **el mínimo** que le dedicarías (30 min, 45 min, 1 h…), más fácil de encajar; ya no se fuerzan por la tarde |
+| ✅ | Días con atajos: «Entre semana», «Findes» o «Cualquier día» bajo los círculos L–D |
+| ✅ | Al añadir desde el calendario, primero **lo tuyo** (proyectos, retos, aficiones), ordenado por lo que menos has hecho esta semana; un toque y lo coloco ese día |
+| ✅ | Bonsái: aclara que solo cuenta lo que **marcas como hecho** |
+| ✅ | «Hacer ejercicio» o «cinta» se reconocen como Bienestar |
+
 ---
 
 ## Hoja de ruta técnica

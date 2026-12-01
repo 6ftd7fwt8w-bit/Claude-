@@ -7,7 +7,6 @@ import type { Tip } from '../lib/tips';
 import { addDays, fmtDuration, fmtLong, minToHm, nowMinutes } from '../lib/time';
 import { CatIcon, CatMark, EnergyIcon, Icon } from './Icons';
 import { DayAgenda, type Block } from './DayAgenda';
-import { PALETTES, type PaletteId } from '../lib/palettes';
 import { DayTimeline } from './DayTimeline';
 import { phraseOfDay } from '../lib/phrases';
 import { comboLinks, type CoachCombo } from '../lib/coach';
@@ -31,7 +30,7 @@ interface Props {
   onDrop: (s: Session, start: number) => void;
   onTapBlock: (b: Block, minute: number) => void;
   onSettings: () => void;
-  onPalette: (id: PaletteId) => void;
+  onTheme: (t: 'dia' | 'noche') => void;
   onCapture: (text?: string) => void;
   onHintSeen: () => void;
   onQuiz: () => void;
@@ -223,6 +222,7 @@ export function TodayView(props: Props) {
   const p = state.profile!;
   const energy = energyFor(state, today);
   const declared = state.energy[today] != null;
+  const isNight = state.theme ? state.theme === 'noche' : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
   // «Ver mañana»: vuelve a hoy solo al cambiar de pestaña (este componente se desmonta)
   const [showTomorrow, setShowTomorrow] = useState(false);
   const tomorrow = addDays(today, 1);
@@ -248,17 +248,16 @@ export function TodayView(props: Props) {
             </button>
           </div>
         </div>
-        <div className="swatch-dots" role="radiogroup" aria-label="Color de la app">
-          {PALETTES.map((pl) => (
-            <button
-              key={pl.id}
-              role="radio"
-              aria-checked={(state.palette ?? 'calma') === pl.id}
-              aria-label={`Color ${pl.name}`}
-              className={`swatch-dot ${(state.palette ?? 'calma') === pl.id ? 'on' : ''}`}
-              style={{ background: `linear-gradient(135deg, ${pl.swatch[1]} 0 50%, ${pl.id === 'lima' ? pl.swatch[3] : pl.swatch[2]} 50% 100%)` }}
-              onClick={() => props.onPalette(pl.id)}
-            />
+        <div className="theme-toggle" role="radiogroup" aria-label="Modo de color">
+          {(
+            [
+              ['dia', 'sunrise', 'Día'],
+              ['noche', 'moon', 'Noche'],
+            ] as const
+          ).map(([v, ico, l]) => (
+            <button key={v} role="radio" aria-checked={isNight === (v === 'noche')} className={isNight === (v === 'noche') ? 'on' : ''} onClick={() => props.onTheme(v)}>
+              <Icon name={ico} size={16} /> {l}
+            </button>
           ))}
         </div>
       </header>

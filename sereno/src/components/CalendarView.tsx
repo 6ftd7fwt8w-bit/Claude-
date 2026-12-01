@@ -112,7 +112,7 @@ export function CalendarView({
               }}
             />
           </div>
-          <ColorLegend />
+          <ColorLegend state={state} />
           <p className="muted small center">Toca un día para verlo entero.</p>
         </>
       )}
@@ -146,7 +146,7 @@ export function CalendarView({
               onDrop={onDrop}
             />
           </div>
-          <ColorLegend />
+          <ColorLegend state={state} />
         </>
       )}
 

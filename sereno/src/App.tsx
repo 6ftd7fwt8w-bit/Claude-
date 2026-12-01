@@ -7,8 +7,8 @@ import {
   setSessionDuration,
   setSessionNote,
   setDayOverride,
-  setAreaTarget,
   setAreaTargets,
+  scheduleOne,
   autoMove,
   fixConflict,
   type Interval,
@@ -50,6 +50,7 @@ import { SimpleAdd, type Role } from './components/SimpleAdd';
 type AddPresetKind = { kind: 'una' | 'repite' | 'proyecto'; role?: Role };
 import type { YouSub } from './components/YouView';
 import { ProjectsView } from './components/ProjectsView';
+import { Harmony } from './components/Harmony';
 import { Welcome } from './components/Welcome';
 import type { QuizPlan } from './lib/quiz';
 import { Tour } from './components/Tour';
@@ -75,13 +76,14 @@ import { Breathe, Celebration, Confirm, Toast } from './components/ui';
 import { logProgress, postponeWithProgress } from './lib/kinds';
 import { TimeSpentSheet, type SpentMode } from './components/TimeSpent';
 
-type Tab = 'hoy' | 'calendario' | 'proyectos' | 'bonsai' | 'ajustes';
+type Tab = 'hoy' | 'calendario' | 'proyectos' | 'armonia' | 'bonsai' | 'ajustes';
 type Modal = null | 'add' | 'capture' | 'energy' | 'breathe' | 'settings' | 'mind';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'calendario', label: 'Calendario' },
   { id: 'proyectos', label: 'Proyectos' },
+  { id: 'armonia', label: 'Armonía' },
   { id: 'bonsai', label: 'Bonsái' },
   { id: 'ajustes', label: 'Ajustes' },
 ];
@@ -112,7 +114,7 @@ export default function App() {
 
   const say = (m?: string) => m && setToast(m);
 
-  useEffect(() => applyPalette(state.palette), [state.palette]);
+  useEffect(() => applyPalette(state.palette, state.theme), [state.palette, state.theme]);
   // el coach combina solo tus tareas de los próximos días (una vez por combinación)
   useEffect(() => {
     if (!state.profile || state.profile.autoCoach === false) return;
@@ -374,7 +376,7 @@ export default function App() {
             onTapGap={(gap) => setGapAt({ date: today, gap })}
             onTapBlock={(block, minute) => setBlockAt({ date: today, block, minute })}
             onSettings={() => setTab('ajustes')}
-            onPalette={setPalette}
+            onTheme={(theme) => rawAct((s) => ({ ...s, theme }))}
             onCapture={(text) => {
               setCapture({ text });
               setModal('capture');
@@ -420,13 +422,31 @@ export default function App() {
               setCapture({ preset });
               setModal('capture');
             }}
-            onTarget={(area, t) => say(act((st, ctx) => setAreaTarget(st, area, t, ctx)))}
-            onPreset={(targets, preset) => say(act((st, ctx) => setAreaTargets(st, targets, preset, ctx)))}
-            onReassign={(id, patch) => {
-              act((st, ctx) => editTask(st, id, patch, ctx));
-              say('Cambiado de área. Las cuentas ya están al día.');
-            }}
           />
+        )}
+        {tab === 'armonia' && (
+          <div className="view harmony-view">
+            <header>
+              <p className="eyebrow">Cómo repartes tu vida</p>
+              <h1>Tu armonía</h1>
+            </header>
+            <Harmony
+              state={state}
+              today={today}
+              onPreset={(targets, preset) => say(act((st, ctx) => setAreaTargets(st, targets, preset, ctx)))}
+              onReassign={(id, patch) => {
+                act((st, ctx) => editTask(st, id, patch, ctx));
+                say('Cambiado de área. Las cuentas ya están al día.');
+              }}
+              onEditTask={(t) => {
+                if (t.kind === 'flexible') setOpenedId(t.id);
+                else {
+                  setEditing(t);
+                  setModal('add');
+                }
+              }}
+            />
+          </div>
         )}
         {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} onBreathe={() => setModal('breathe')} />}
         {tab === 'ajustes' && sub === 'valores' && (
@@ -496,7 +516,9 @@ export default function App() {
               window.scrollTo({ top: 0 });
             }}
           >
-            <span className="tab-icon">{t.id === 'ajustes' ? <Icon name="gear" size={24} /> : <TabIcon name={t.id === 'proyectos' ? 'objetivos' : t.id} />}</span>
+            <span className="tab-icon">
+              {t.id === 'ajustes' ? <Icon name="gear" size={24} /> : t.id === 'armonia' ? <Icon name="balance" size={24} /> : <TabIcon name={t.id === 'proyectos' ? 'objetivos' : t.id} />}
+            </span>
             <span>{t.label}</span>
           </button>
         ))}
@@ -508,6 +530,7 @@ export default function App() {
           key={capture.text ?? capture.date ?? JSON.stringify(capture.preset ?? 'nuevo')}
           state={state}
           preset={capture.preset}
+          onQuick={(id, date) => act((st, ctx) => scheduleOne(st, id, date, ctx))}
           initialText={capture.text}
           defaultDate={capture.date}
           onClose={() => setModal(null)}

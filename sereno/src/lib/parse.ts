@@ -36,12 +36,14 @@ const KEYWORDS: [CategoryId, RegExp][] = [
   ['pareja', /\b(pareja|novi[oa]|marido|esposa|esposo|mi mujer|mi chic[oa]|cita romantica|aniversario|san valentin|escapada romantica|noche de cita)/],
   ['social', /\b(amig|cena con|comida con|cafe con|quedar|quedada|cumple|boda|fiesta|cita con)/],
   ['gestiones', /\b(reclam|vuelo|prorroga|alquiler|contrato|seguro|papeles|papeleo|document|tramite|factura|hacienda|impuesto|renta|declaracion|gasto|finanz|presupuesto|pagar|pago|recibo|devoluc|reembolso|banco|transferencia|gestor|notari|dni|pasaporte|carnet|renovar|matricul|inscrib|apuntar|cancelar|darse de baja|dar de baja|suscripc|cita previa|multa|ayuntamiento|seguimiento|follow ?up|garantia|abogad|nomina|hipoteca|factura de)/],
-  ['bienestar', /\b(medit|yoga|correr|running|gym|gimnasio|deporte|entren|paseo|pasear|caminar|respir|nadar|piscina|bici|pilates|estirar|abdominal)/],
+  ['bienestar', /\b(ejercicio|cinta|medit|yoga|correr|running|gym|gimnasio|deporte|entren|paseo|pasear|caminar|respir|nadar|piscina|bici|pilates|estirar|abdominal)/],
   ['aficiones', /\b(videojuego|jugar a|jugar al|consola|play|switch|guitarra|piano|ukelele|bateria|bajo electrico|instrumento|tocar el|tocar la|cantar|acuarela|pintar un|pintar cuadro|manualidad|ganchillo|punto|costura|bordar|puzzle|lego|fotografia|serie|peli|cine|jardineria|ajedrez|juego de mesa|bailar|danza|novela|poesia|afici|hobby)/],
   ['autocuidado', /\b(medic|dentista|peluquer|bano|skincare|siesta|masaje|terapia|psicolog|leer|lectura|dormir|manicura|revision medica|analitica|fisio)/],
   ['hogar', /\b(limpi|compra|lavadora|casa|cocinar|ordenar|plancha|recados|super|mudanza|regar|basura|fregar)/],
   ['trabajo', /\b(informe|reunion|trabajo|cliente|presentacion|oficina|jefe|equipo)/],
   ['proyectos', /\b(proyecto|curso|estudi|aprend|escribir|web|app|tesis|examen|idioma|ingles|portfolio|blog|trabajar en|lamina|ilustr|disen|dibuj|tienda|shop|etsy|producto|catalogo|coleccion|fotos de producto|newsletter|instagram|contenido)/],
+  // comer, cenar, ducha… a secas: cuidados básicos (no «cena con Ana»)
+  ['basicos', /^(comer|comida|almuerzo|almorzar|cenar|cena|desayun\w*|ducha|ducharme|duchar|dormir|aseo|asearme)\s*$/],
   // llamadas y correos sin más pistas: suelen ser gestiones
   ['gestiones', /\b(llamar|telefonear|email|correo|mail|escribir a|enviar|mandar|pedir|preguntar|reservar|confirmar)/],
 ];
@@ -68,7 +70,7 @@ export function estimateMinutes(text: string, cat: CategoryId): { minutes: numbe
   if (/\b(gasto|finanz|presupuesto|declaracion|renta)/.test(t)) return { minutes: 45, big: false };
   if (/\b(revisar|leer|mirar|comparar|buscar)/.test(t)) return { minutes: 30, big: false };
   if (/\b(reclam|follow|seguimiento|email|correo|mail|enviar|mandar|pedir|cancelar|pagar|reservar|confirmar)/.test(t)) return { minutes: 20, big: false };
-  const byCat: Record<CategoryId, number> = { gestiones: 20, proyectos: 120, aficiones: 60, familia: 90, pareja: 120, hogar: 45, trabajo: 60, bienestar: 30, autocuidado: 45, social: 90 };
+  const byCat: Record<CategoryId, number> = { basicos: 30, gestiones: 20, proyectos: 120, aficiones: 60, familia: 90, pareja: 120, hogar: 45, trabajo: 60, bienestar: 30, autocuidado: 45, social: 90 };
   return { minutes: byCat[cat], big: cat === 'proyectos' };
 }
 
@@ -81,6 +83,7 @@ export function detectCategory(text: string, learned?: Record<string, CategoryId
   }
   const low = norm(text);
   if (KEYWORDS[0][1].test(low)) return 'familia';
+  if (/^(comer|comida|almuerzo|almorzar|cenar|cena|desayun\w*|ducha|ducharme|duchar|dormir|aseo|asearme)\s*$/.test(low.trim())) return 'basicos';
   // «Llamar a Laura», «Ver a Marcos»: un nombre propio suele ser una persona
   if (/\b(?:[Ll]lamar|[Ee]scribir|[Vv]isitar|[Vv]er|[Ff]elicitar) a [A-ZÁÉÍÓÚÑ][a-záéíóúñ]+/.test(text)) return 'social';
   for (const [cat, re] of KEYWORDS) if (re.test(low)) return cat;

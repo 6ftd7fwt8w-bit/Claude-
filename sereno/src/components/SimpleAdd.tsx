@@ -103,7 +103,7 @@ export function detect(text: string, state: AppState, defaultDate?: string): For
     day: d.mode === 'fijo' || d.when === 'fecha' ? (d.date === today ? 'hoy' : d.date === addDays(today, 1) ? 'manana' : 'fecha') : d.when === 'hoy' ? 'hoy' : d.when === 'manana' ? 'manana' : 'semana',
     date: d.date,
     at: fixedAt,
-    minutes: project ? 60 : d.minutes,
+    minutes: project ? 60 : BANAL_RE.test(text) && !d.fixedStart && d.mode !== 'fijo' ? 30 : d.minutes,
     days,
     times: days.length || d.times || 2,
     perMonth: d.repeat === 'mes',
@@ -131,7 +131,7 @@ export function toInput(f: Form, today: string): NewTaskInput {
     return { ...base, kind: 'flexible', totalMinutes: f.minutes, sessionMinutes: f.minutes, deadline: f.day === 'semana' ? sunday(today) : date, fixedStart: f.at ?? undefined };
   }
   // las banalidades, si no dices nada, mejor por la tarde
-  const when = f.at == null ? prefToTask(f.role === 'banalidad' && f.kind === 'repite' && f.pref === 'cualquiera' ? 'tarde' : f.pref, f.from, f.to) : {};
+  const when = f.at == null ? prefToTask(f.pref, f.from, f.to) : {};
   if (f.kind === 'repite') {
     const days = f.days.length && f.days.length < 7 ? f.days : undefined;
     if (f.perMonth) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerMonth: f.times, fixedStart: f.at ?? undefined, role: f.role, ...when };
@@ -203,12 +203,15 @@ export function SimpleAdd({
   initialText,
   defaultDate,
   preset,
+  onQuick,
   onAdd,
   onClose,
 }: {
   state: AppState;
   initialText?: string;
   defaultDate?: string;
+  /** apuntar algo que ya tienes (un proyecto, una afición…) a ese día */
+  onQuick?: (taskId: string, date: string) => string | undefined;
   /** desde Proyectos: ya sabemos qué es (reto, banalidad, proyecto…) */
   preset?: { kind: Kind; role?: Role };
   onAdd: (task: NewTaskInput, learned?: { title: string; category: CategoryId }) => string | undefined;
@@ -250,6 +253,17 @@ export function SimpleAdd({
   };
 
   const style = height ? ({ height } as CSSProperties) : undefined;
+  // tus proyectos, retos y aficiones: primero lo que menos has hecho esta semana
+  const ws = addDays(today, -((weekday(today) + 6) % 7));
+  const mine = state.tasks
+    .filter((t) => !t.archived && !t.coach && !t.valueBlock && t.kind !== 'evento' && t.role !== 'obligacion' && !t.routine)
+    .map((t) => {
+      const target = t.kind === 'flexible' ? Math.max(1, t.perWeek ?? 3) : t.timesPerMonth ? Math.max(1, Math.round(t.timesPerMonth / 4)) : (t.timesPerWeek ?? 1);
+      const done = state.sessions.filter((x) => x.taskId === t.id && x.status === 'done' && x.date >= ws && x.date <= addDays(ws, 6)).length;
+      return { t, pct: Math.min(1, done / target) };
+    })
+    .sort((a, b) => a.pct - b.pct)
+    .slice(0, 6);
 
   if (done)
     return (
@@ -308,6 +322,28 @@ export function SimpleAdd({
           }}
         />
 
+        {!f && !preset && onQuick && mine.length > 0 && (
+          <div className="sa-mine">
+            <span className="muted small">Lo tuyo, primero lo que menos has hecho {defaultDate ? `· para el ${fmtShort(defaultDate)}` : 'hoy'}:</span>
+            {mine.map(({ t, pct }) => (
+              <button
+                key={t.id}
+                className="sa-mine-item"
+                onClick={() => {
+                  const msg = onQuick(t.id, defaultDate ?? today);
+                  setDone(msg ?? 'Apuntado');
+                }}
+              >
+                <CatIcon cat={t.category} title={t.title} size={34} />
+                <span className="grow">
+                  <strong>{t.title}</strong>
+                  <small>{pct === 0 ? 'Aún nada esta semana' : `Esta semana: ${Math.round(pct * 100)} %`}</small>
+                </span>
+                <span className="sa-mine-add">+</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!f && (
           <div className="sa-examples">
             <span className="muted small">Escríbelo como lo dirías. Por ejemplo:</span>
@@ -437,7 +473,7 @@ export function SimpleAdd({
                       <PrefPicker pref={f.pref} from={f.from} to={f.to} onChange={(v) => set(v)} />
                     </>
                   )}
-                  <Durations value={f.minutes} onChange={(minutes) => set({ minutes })} label="¿Cuánto rato cada vez?" />
+                  <Durations value={f.minutes} onChange={(minutes) => set({ minutes })} label={f.role === 'banalidad' ? '¿Cuánto es lo mínimo que le dedicarías?' : '¿Cuánto rato cada vez?'} />
                 </>
               )}
 

@@ -5,7 +5,7 @@
  *  - Aspiraciones recurrentes: azul. Banalidades: morado. Lo demás: el color de su categoría.
  */
 import type { AppState, Task } from '../types';
-import { taskColor } from '../types';
+import { catById } from '../types';
 import { doneMinutes, firstPlanned, replanMissing, postponeSession, type Ctx, type Result } from './scheduler';
 import { diffDays, fmtDuration } from './time';
 
@@ -18,7 +18,7 @@ export const URGENCY_TEXT: Record<Urgency, string> = {
   rojo: 'Esto ya no aguanta más aplazamientos',
 };
 export const ROCK_COLORS = ['#6E7B8B', '#8C7A68', '#5E7A72', '#7C6F8E', '#8B6B6B', '#6A8199'];
-export const WORK_COLOR = '#5B6676';
+export const WORK_COLOR = '#C2834F'; // el color de la categoría Trabajo
 export const ASPIRATION_COLOR = '#3E8FC0';
 export const BANAL_COLOR = '#9C6ADE';
 
@@ -49,16 +49,11 @@ export function urgencyOf(state: AppState, t: Task, today: string): { level: Urg
 }
 
 /** El color de cada cosa según su tipo */
+/** Color de una tarea: el de su categoría (igual en todas partes). Solo los proyectos van con su semáforo. */
 export function colorOf(state: AppState, t: Task | undefined, today: string): string {
   if (!t) return '#8797AD';
-  if (t.role === 'obligacion') {
-    const rocks = state.tasks.filter((x) => x.role === 'obligacion');
-    return ROCK_COLORS[Math.max(0, rocks.findIndex((x) => x.id === t.id)) % ROCK_COLORS.length];
-  }
   if (isProjectTask(t)) return URGENCY_COLOR[urgencyOf(state, t, today).level];
-  if (t.role === 'banalidad') return BANAL_COLOR;
-  if (t.role === 'aspiracion') return ASPIRATION_COLOR;
-  return taskColor(t);
+  return catById(t.category).color;
 }
 
 /**

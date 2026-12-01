@@ -813,6 +813,23 @@ export function skipSession(state: AppState, id: string, ctx: Ctx): Result {
   return { state: s, message: `Descartado por hoy. Lo que falta de «${task.title}» lo repartiré en las próximas sesiones.` };
 }
 
+/** «Ponlo este día»: trae (o añade) una sesión de algo que ya tienes a ese día, en el mejor hueco. */
+export function scheduleOne(state: AppState, taskId: string, date: string, ctx: Ctx): Result {
+  const p = state.profile;
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!p || !task) return { state };
+  const next = state.sessions
+    .filter((x) => x.taskId === taskId && x.status === 'planned' && x.date !== date && x.date >= ctx.today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0];
+  const dur = next?.duration ?? (task.kind === 'flexible' ? Math.min(task.sessionMinutes, task.totalMinutes) : task.totalMinutes);
+  const others = state.sessions.filter((x) => x.id !== next?.id);
+  const start = findSlot(p, date, others, dur, notBeforeFor(date, ctx), prefersLate(p, task));
+  if (start == null) return { state, message: `Ese día no queda un hueco de ${fmtDuration(dur)}. Prueba otro día.` };
+  const msg = `Hecho: «${task.title}» ${fmtTo(date, ctx.today)} a las ${minToHm(start)}.`;
+  if (next) return { state: { ...state, sessions: [...others, { ...next, date, start, pinned: true }] }, message: msg };
+  return { state: { ...state, sessions: [...state.sessions, { id: uid(), taskId, date, start, duration: dur, status: 'planned', pinned: true }] }, message: msg };
+}
+
 /** «Muévelo tú»: lo coloco donde mejor cuadre (si puede ser, hoy más tarde; si no, los próximos días). */
 export function autoMove(state: AppState, id: string, ctx: Ctx): Result {
   const s0 = state.sessions.find((x) => x.id === id);

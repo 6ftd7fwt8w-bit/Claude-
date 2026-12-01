@@ -18,9 +18,9 @@ const WEEKEND = [6, 0];
 const ALL = [1, 2, 3, 4, 5, 6, 0];
 const DUTY_SUGGESTIONS: Duty[] = [
   { title: 'Trabajar', days: [1, 2, 3, 4, 5], start: 9 * 60, end: 18 * 60, category: 'trabajo' },
-  { title: 'Ducha', days: [1, 2, 3, 4, 5, 6, 0], start: 7 * 60 + 30, end: 7 * 60 + 45, category: 'autocuidado' },
-  { title: 'Comida', days: [1, 2, 3, 4, 5, 6, 0], start: 14 * 60, end: 15 * 60, category: 'hogar' },
-  { title: 'Cena', days: [1, 2, 3, 4, 5, 6, 0], start: 21 * 60, end: 22 * 60, category: 'hogar' },
+  { title: 'Ducha', days: [1, 2, 3, 4, 5, 6, 0], start: 7 * 60 + 30, end: 7 * 60 + 45, category: 'basicos' },
+  { title: 'Comida', days: [1, 2, 3, 4, 5, 6, 0], start: 14 * 60, end: 15 * 60, category: 'basicos' },
+  { title: 'Cena', days: [1, 2, 3, 4, 5, 6, 0], start: 21 * 60, end: 22 * 60, category: 'basicos' },
 ];
 const RETO_EXAMPLES = ['Apuntarme a nadar', 'Crear una app', 'Montar una maqueta con mi hijo', 'Hacer ejercicio 3 días a la semana', 'Abdominales 2 días por semana'];
 const BANAL_EXAMPLES = ['Hacer puzles', 'Jugar a videojuegos', 'Ver una serie', 'Leer novelas', 'Tocar la guitarra', 'Pintar', 'Quedar con amigos'];
@@ -366,7 +366,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                       </div>
                       <div className="bcard-sum">
                         <span>{b.times}× semana</span>
-                        <span>{fmtDuration(b.minutes)}</span>
+                        <span>mín. {fmtDuration(b.minutes)}</span>
                         <span>{when}</span>
                         {b.days.length > 0 && b.days.length < 7 && <span>{daysLabel(b.days)}</span>}
                         <button className="bcard-edit" onClick={() => setOpenBanal(open ? null : b.title)}>
@@ -385,9 +385,16 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                               ))}
                             </div>
                           </div>
-                          <div className="bcard-row">
-                            <span>Cada vez</span>
-                            <DurationSelect value={b.minutes} onChange={(minutes) => setBanal(b.title, { minutes })} label="Cada vez" />
+                          <div className="bcard-row col">
+                            <span>¿Cuánto es lo mínimo que le dedicarías?</span>
+                            <div className="chips">
+                              {[30, 45, 60, 90].map((m) => (
+                                <button key={m} className={`chip ${b.minutes === m ? 'on' : ''}`} onClick={() => setBanal(b.title, { minutes: m })}>
+                                  {fmtDuration(m)}
+                                </button>
+                              ))}
+                            </div>
+                            <small className="days-hint">Cuanto más corto, más fácil encajarlo en los huecos que te quedan.</small>
                           </div>
                           <div className="bcard-row col">
                             <span>¿Cuándo te apetece?</span>
@@ -428,7 +435,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                 <DayTimeline state={finalState} date={today} now={nowMinutes()} onTap={() => {}} onToggle={() => {}} />
               </div>
             )}
-            <ColorLegend compact />
+            <ColorLegend compact state={finalState} />
           </div>
         )}
       </div>
@@ -481,9 +488,9 @@ interface Banal {
 const newBanal = (title: string): Banal => ({
   title,
   times: 1,
-  minutes: 60,
+  minutes: 30,
   days: /finde|fin de semana|s[aá]bado|domingo/i.test(title) ? [6, 0] : [],
-  pref: 'tarde',
+  pref: 'cualquiera',
   from: 21 * 60 + 30,
   to: 23 * 60,
 });

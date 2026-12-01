@@ -13,6 +13,7 @@ export const AREAS: Record<LifeArea, { label: string; color: string; icon: strin
   cuidado: { label: 'Cuidado personal', color: '#4FBCD0', icon: 'autocuidado', hint: 'Tiempo para ti: leer, descansar, mimarte' },
   ocio: { label: 'Ocio', color: '#9C7AE2', icon: 'aficiones', hint: 'Aficiones y retos' },
   banalidades: { label: 'Banalidades', color: '#B58BE6', icon: 'game', hint: 'Lo que haces porque sí' },
+  basicos: { label: 'Cuidados básicos', color: '#9AA3B2', icon: 'basicos', hint: 'Comer, cenar, ducha, dormir: no cuentan en el reparto' },
   hogar: { label: 'Casa y gestiones', color: '#93B95E', icon: 'hogar', hint: 'Recados, casa, papeles' },
 };
 
@@ -30,7 +31,8 @@ export function areaMinutes(state: AppState, from: string, to: string, mode: 'do
   for (const s of state.sessions) {
     if (s.date < from || s.date > to) continue;
     if (mode === 'done' && s.status !== 'done') continue;
-    out[areaOf(tasks.get(s.taskId))] += s.duration;
+    const a = areaOf(tasks.get(s.taskId));
+    if (a in out) out[a] += s.duration;
   }
   const p = state.profile;
   if (p) {

@@ -10,7 +10,7 @@ interface TourStep {
 
 const STEPS: TourStep[] = [
   { target: 'anadir', icon: 'plus', title: 'Añadir tarea', text: 'Escribe lo que sea, como lo dirías: «Médico el jueves a las 10». Yo te digo si es una vez, si se repite o si es un proyecto.' },
-  { target: 'tabs', icon: 'calendar', title: 'Todo lo demás', text: 'Tu semana entera, tus proyectos con su barra de progreso, tu bonsái y los ajustes. Aquí abajo.' },
+  { target: 'tabs', icon: 'calendar', title: 'Todo lo demás', text: 'Tu semana entera, tus proyectos, tu armonía de vida, tu bonsái y los ajustes. Aquí abajo.' },
 ];
 
 type Practice = 'hecho' | 'tarde' | 'parte';

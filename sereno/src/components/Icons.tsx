@@ -50,6 +50,12 @@ export type IconName =
   | 'wand';
 
 const PATHS: Record<IconName, ReactNode> = {
+  basicos: (
+    <>
+      <path d="M4 12h16a8 8 0 0 1-16 0Z" {...F} />
+      <path d="M4 12h16a8 8 0 0 1-16 0ZM9 8.5c0-1.4 1-1.4 1-2.8M13 8.5c0-1.4 1-1.4 1-2.8" {...S} />
+    </>
+  ),
   bienestar: (
     <>
       <path d="M12 19c-3.5-1.5-5-4.5-5-8 2.2.6 4 2 5 4 1-2 2.8-3.4 5-4 0 3.5-1.5 6.5-5 8Z" {...F} />

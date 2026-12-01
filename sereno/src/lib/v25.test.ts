@@ -50,3 +50,12 @@ describe('reparto con sentido', () => {
     expect(areaOf({ category: 'bienestar' })).toBe('salud');
   });
 });
+
+import { detectCategory } from './parse';
+describe('cuidados básicos', () => {
+  it('comida, cena, ducha y dormir son cuidados básicos y no cuentan en el reparto', () => {
+    for (const t of ['Comida', 'Cena', 'Ducha', 'Dormir']) expect(detectCategory(t)).toBe('basicos');
+    expect(detectCategory('Cena con Ana')).not.toBe('basicos');
+    expect(areaOf({ category: 'basicos' })).toBe('basicos');
+  });
+});

@@ -1,5 +1,5 @@
 import type { PaletteId } from './lib/palettes';
-export type CategoryId = 'bienestar' | 'familia' | 'pareja' | 'social' | 'proyectos' | 'aficiones' | 'autocuidado' | 'hogar' | 'gestiones' | 'trabajo';
+export type CategoryId = 'bienestar' | 'familia' | 'pareja' | 'social' | 'proyectos' | 'aficiones' | 'autocuidado' | 'hogar' | 'gestiones' | 'trabajo' | 'basicos';
 
 export interface Category {
   id: CategoryId;
@@ -19,6 +19,7 @@ export const CATEGORIES: Category[] = [
   { id: 'hogar', label: 'Hogar', emoji: '▢', color: '#93B95E' },
   { id: 'gestiones', label: 'Gestiones y papeles', emoji: '≡', color: '#8797AD' },
   { id: 'trabajo', label: 'Trabajo', emoji: '⬡', color: '#C2834F' },
+  { id: 'basicos', label: 'Cuidados básicos', emoji: '•', color: '#9AA3B2' },
 ];
 
 export function catById(id: CategoryId): Category {
@@ -219,7 +220,7 @@ export interface Profile {
   createdAt: string;
 }
 
-export type LifeArea = 'trabajo' | 'proyectos' | 'relaciones' | 'salud' | 'cuidado' | 'ocio' | 'banalidades' | 'hogar';
+export type LifeArea = 'trabajo' | 'proyectos' | 'relaciones' | 'salud' | 'cuidado' | 'ocio' | 'banalidades' | 'hogar' | 'basicos';
 export interface AreaTarget {
   /** horas al mes */
   hours: number;
@@ -262,6 +263,8 @@ export interface AppState {
   history: Record<string, DayRecord>;
   /** estilo de color elegido */
   palette?: PaletteId;
+  /** modo día o noche (si no, el del sistema) */
+  theme?: 'dia' | 'noche';
   /** objetivos (al menos) o límites (como mucho) de horas al mes por área de vida */
   areaTargets?: Partial<Record<LifeArea, AreaTarget>>;
   /** preferencia elegida (equilibrio, más vida social…) */
