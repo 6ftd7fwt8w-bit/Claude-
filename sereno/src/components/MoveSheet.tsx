@@ -12,7 +12,6 @@ export function MoveSheet({
   today,
   onMove,
   onAuto,
-  onSkip,
   onClose,
 }: {
   state: AppState;
@@ -20,7 +19,6 @@ export function MoveSheet({
   today: string;
   onMove: (date: string, start: number) => void;
   onAuto: () => void;
-  onSkip: () => void;
   onClose: () => void;
 }) {
   const [manual, setManual] = useState(false);
@@ -39,26 +37,17 @@ export function MoveSheet({
           <button className="move-opt main" onClick={onAuto}>
             <Icon name="wand" size={22} />
             <span className="grow">
-              <strong>Muévelo tú</strong>
-              <small>Lo coloco donde mejor cuadre: hoy más tarde o los próximos días</small>
+              <strong>Que Sereno busque el mejor hueco</strong>
+              <small>La app lo recoloca por ti: hoy más tarde o en los próximos días, donde mejor encaje</small>
             </span>
           </button>
           <button className="move-opt" onClick={() => setManual(true)}>
             <Icon name="calendar" size={22} />
             <span className="grow">
-              <strong>Elijo yo el día y la hora</strong>
+              <strong>Lo elijo yo: día y hora</strong>
               <small>Te enseño los huecos libres de cada día</small>
             </span>
           </button>
-          {session.date <= today && (
-            <button className="move-opt skip" onClick={onSkip}>
-              <Icon name="trash" size={22} />
-              <span className="grow">
-                <strong>Descartar hoy</strong>
-                <small>No lo he hecho y no quiero moverlo. {task?.kind === 'habito' ? 'Vuelve en su próximo día.' : task?.kind === 'flexible' ? 'Lo que falte, en las próximas sesiones.' : ''}</small>
-              </span>
-            </button>
-          )}
         </div>
       ) : (
         <>

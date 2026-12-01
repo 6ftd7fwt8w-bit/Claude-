@@ -3,7 +3,7 @@ import { DEFAULT_PROFILE, catById, type AppState, type CategoryId, type Profile 
 import type { NewTaskInput } from '../lib/scheduler';
 import { detectCategory, parseQuick } from '../lib/parse';
 import { buildPlan, dutyTasks, isWorkDuty, profileWithDuties, type Duty } from '../lib/onboard';
-import { addDays, fmtDuration, fmtShort, nowMinutes, todayKey, weekStart } from '../lib/time';
+import { addDays, fmtDuration, fmtShort, minToHm, nowMinutes, todayKey } from '../lib/time';
 import { currentCtx } from '../store';
 import { CatIcon, Icon } from './Icons';
 import { DayPicker, DurationSelect, PossibleDays, PrefPicker, TimeSelect, prefToTask, type Pref } from './ui';
@@ -16,6 +16,12 @@ const STEPS: Step[] = ['hola', 'rocas', 'rocas-cal', 'retos', 'banal', 'final'];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 const WEEKEND = [6, 0];
 const ALL = [1, 2, 3, 4, 5, 6, 0];
+const DUTY_SUGGESTIONS: Duty[] = [
+  { title: 'Trabajar', days: [1, 2, 3, 4, 5], start: 9 * 60, end: 18 * 60, category: 'trabajo' },
+  { title: 'Ducha', days: [1, 2, 3, 4, 5, 6, 0], start: 7 * 60 + 30, end: 7 * 60 + 45, category: 'autocuidado' },
+  { title: 'Comida', days: [1, 2, 3, 4, 5, 6, 0], start: 14 * 60, end: 15 * 60, category: 'hogar' },
+  { title: 'Cena', days: [1, 2, 3, 4, 5, 6, 0], start: 21 * 60, end: 22 * 60, category: 'hogar' },
+];
 const RETO_EXAMPLES = ['Apuntarme a nadar', 'Crear una app', 'Montar una maqueta con mi hijo', 'Hacer ejercicio 3 días a la semana', 'Abdominales 2 días por semana'];
 const BANAL_EXAMPLES = ['Hacer puzles', 'Jugar a videojuegos', 'Ver una serie', 'Leer novelas', 'Tocar la guitarra', 'Pintar', 'Quedar con amigos'];
 
@@ -140,6 +146,8 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
     ],
     [duties, retos, banal],
   );
+  // los próximos 7 días desde hoy (así no salen días ya pasados vacíos)
+  const next7 = useMemo(() => Array.from({ length: 7 }, (_, k) => addDays(today, k)), [today]);
   const rocksState = useMemo(() => (step === 'rocas-cal' ? buildPlan(null, profile, dutyTasks(duties), currentCtx()) : null), [step, profile, duties]);
   const finalState = useMemo(() => (step === 'final' ? buildPlan(null, profile, tasks, currentCtx()) : null), [step, profile, tasks]);
 
@@ -243,6 +251,13 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                 <Icon name="plus" size={18} />
               </button>
             </div>
+            <div className="chips duty-suggest">
+              {DUTY_SUGGESTIONS.filter((x) => !duties.some((d) => d.title.toLowerCase() === x.title.toLowerCase())).map((x) => (
+                <button key={x.title} className="chip example" onClick={() => addDuty({ ...x, days: [...x.days] })}>
+                  + {x.title}
+                </button>
+              ))}
+            </div>
             <div className="duty-list">
               {duties.map((d, k) => {
                 const cat = isWorkDuty(d.title) ? 'trabajo' : d.category;
@@ -251,23 +266,21 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                     <div className="dl-top">
                       <CatIcon cat={cat} title={d.title} size={30} />
                       <input className="dl-title grow" value={d.title} aria-label="Nombre de la obligación" onChange={(e) => setDuty(k, { title: e.target.value })} />
-                      <button
-                        className="dl-split"
-                        aria-label={`Partir ${d.title} en dos`}
-                        title="Partir en dos (p. ej. jornada partida)"
-                        onClick={() =>
-                          setDuties((x) => {
+                      {!d.split && (
+                        <button
+                          className="dl-split"
+                          aria-label={`Partir ${d.title} en dos tramos`}
+                          title="Partir en dos tramos (p. ej. jornada partida)"
+                          onClick={() => {
                             const len = (d.end - d.start + 1440) % 1440 || 60;
-                            const mid = d.start + Math.round(len / 2 / 15) * 15;
-                            // primera parte hasta la mitad, una hora de hueco y la segunda hasta el final
-                            const first = { ...d, end: mid };
-                            const second = { ...d, start: Math.min(mid + 60, d.start + len - 15) % 1440, end: d.end };
-                            return [...x.slice(0, k), first, second, ...x.slice(k + 1)];
-                          })
-                        }
-                      >
-                        ✂ Partir
-                      </button>
+                            const mid = d.start + Math.round(len / 2 / 30) * 30;
+                            // p. ej. 9–18 → de 9 a 13:30 y de 15:30 a 18 (luego se ajusta)
+                            setDuty(k, { end: mid, split: { start: Math.min(mid + 120, d.end - 30), end: d.end } });
+                          }}
+                        >
+                          ✂ Partir
+                        </button>
+                      )}
                       <button className="dl-x" aria-label={`Quitar ${d.title}`} onClick={() => setDuties((x) => x.filter((_, j) => j !== k))}>
                         ✕
                       </button>
@@ -280,6 +293,17 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
                         <TimeSelect value={d.end} onChange={(end) => setDuty(k, { end })} label="Hasta" from={(d.start + 15) % 1440} nextDay="(día sig.)" />
                       </span>
                     </div>
+                    {d.split && (
+                      <div className="dl-split-row">
+                        <span>y de</span>
+                        <TimeSelect value={d.split.start} onChange={(start) => setDuty(k, { split: { ...d.split!, start } })} label="Segundo tramo desde" />
+                        <span>a</span>
+                        <TimeSelect value={d.split.end} onChange={(end) => setDuty(k, { split: { ...d.split!, end } })} label="Segundo tramo hasta" />
+                        <button className="dl-unsplit" aria-label="Quitar el segundo tramo" onClick={() => setDuty(k, { end: d.split!.end, split: undefined })}>
+                          ✕
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -295,7 +319,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
               Estas horas son sagradas: <strong>ahí no te pongo nada, palabra</strong>. Lo blanco es tuyo para conquistar.
             </p>
             <div className="card wg-card">
-              <WeekGrid state={rocksState} week={weekStart(today)} today={today} hour={26} only="obligaciones" />
+              <WeekGrid state={rocksState} week={today} days={next7} today={today} hour={26} only="obligaciones" />
             </div>
             <p className="next-hint">
               <Icon name="spark" size={18} /> Ahora lo divertido: vamos a hablar de tus proyectos y tus sueños.
@@ -328,43 +352,56 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
             <BanalInput onAdd={addBanal} />
             {banal.length > 0 && (
               <div className="ready-list">
-                {banal.map((b) => (
-                  <div key={b.title} className={`banal-item ${openBanal === b.title ? 'open' : ''}`}>
-                    <span className="added-item">
-                      <span className="added-check">
-                        <Icon name="check" size={14} />
-                      </span>
-                      <CatIcon cat="aficiones" title={b.title} size={34} color="#9C6ADE" />
-                      <button className="grow added-edit" onClick={() => setOpenBanal(openBanal === b.title ? null : b.title)}>
-                        <strong>{b.title}</strong>
-                        <small>
-                          {describeBanal(b)} · <u>{openBanal === b.title ? 'listo' : 'cuándo'}</u>
-                        </small>
-                      </button>
-                      <button className="icon-btn" aria-label={`Quitar ${b.title}`} onClick={() => setBanalRaw((x) => x.filter((y) => y.title !== b.title))}>
-                        ✕
-                      </button>
-                    </span>
-                    {openBanal === b.title && (
-                      <div className="banal-prefs">
-                        <p className="reto-q">¿Cuántas veces?</p>
-                        <div className="chips">
-                          {[1, 2, 3, 4].map((n) => (
-                            <button key={n} className={`chip ${b.times === n ? 'on' : ''}`} onClick={() => setBanal(b.title, { times: n })}>
-                              {n}× semana
-                            </button>
-                          ))}
-                        </div>
-                        <p className="reto-q">¿Cuánto rato?</p>
-                        <DurationSelect value={b.minutes} onChange={(minutes) => setBanal(b.title, { minutes })} label="Cada vez" />
-                        <p className="reto-q">¿Qué días puede caer?</p>
-                        <PossibleDays value={b.days} onChange={(days) => setBanal(b.title, { days })} />
-                        <p className="reto-q">¿Cuándo prefieres?</p>
-                        <PrefPicker pref={b.pref} from={b.from} to={b.to} onChange={(v) => setBanal(b.title, v)} />
+                {banal.map((b) => {
+                  const open = openBanal === b.title;
+                  const when = b.pref === 'manana' ? 'Mañanas' : b.pref === 'tarde' ? 'Tardes' : b.pref === 'franja' ? `${minToHm(b.from)}–${minToHm(b.to)}` : 'Cuando sea';
+                  return (
+                    <div key={b.title} className={`bcard ${open ? 'open' : ''}`}>
+                      <div className="bcard-top">
+                        <CatIcon cat="aficiones" title={b.title} size={36} />
+                        <strong className="grow">{b.title}</strong>
+                        <button className="bcard-x" aria-label={`Quitar ${b.title}`} onClick={() => setBanalRaw((x) => x.filter((y) => y.title !== b.title))}>
+                          ✕
+                        </button>
                       </div>
-                    )}
-                  </div>
-                ))}
+                      <div className="bcard-sum">
+                        <span>{b.times}× semana</span>
+                        <span>{fmtDuration(b.minutes)}</span>
+                        <span>{when}</span>
+                        {b.days.length > 0 && b.days.length < 7 && <span>{daysLabel(b.days)}</span>}
+                        <button className="bcard-edit" onClick={() => setOpenBanal(open ? null : b.title)}>
+                          {open ? 'Listo' : 'Cambiar'}
+                        </button>
+                      </div>
+                      {open && (
+                        <div className="bcard-panel">
+                          <div className="bcard-row">
+                            <span>Veces por semana</span>
+                            <div className="chips">
+                              {[1, 2, 3, 4].map((n) => (
+                                <button key={n} className={`chip ${b.times === n ? 'on' : ''}`} onClick={() => setBanal(b.title, { times: n })}>
+                                  {n}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="bcard-row">
+                            <span>Cada vez</span>
+                            <DurationSelect value={b.minutes} onChange={(minutes) => setBanal(b.title, { minutes })} label="Cada vez" />
+                          </div>
+                          <div className="bcard-row col">
+                            <span>¿Cuándo te apetece?</span>
+                            <PrefPicker pref={b.pref} from={b.from} to={b.to} onChange={(v) => setBanal(b.title, v)} />
+                          </div>
+                          <div className="bcard-row col">
+                            <span>¿Qué días puede caer?</span>
+                            <PossibleDays value={b.days} onChange={(days) => setBanal(b.title, { days })} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -372,7 +409,8 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
 
         {step === 'final' && finalState && (
           <div className="quiz-card">
-            <h2 className="quiz-title">¡Tachán! Tu semana{name ? `, ${name}` : ''}</h2>
+            <h2 className="quiz-title">Empezando a cambiar cosas{name ? `, ${name}` : ''}</h2>
+            <p className="muted small">Este es tu calendario provisional. Tranqui: lo podrás ajustar y completar cuando quieras.</p>
             <div className="segmented two final-seg">
               <button className={finalView === 'semana' ? 'on' : ''} onClick={() => setFinalView('semana')}>
                 Semana
@@ -383,7 +421,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
             </div>
             {finalView === 'semana' ? (
               <div className="card wg-card">
-                <WeekGrid state={finalState} week={weekStart(today)} today={today} hour={26} />
+                <WeekGrid state={finalState} week={today} days={next7} today={today} hour={26} />
               </div>
             ) : (
               <div className="card agenda-card final-day">
@@ -449,11 +487,6 @@ const newBanal = (title: string): Banal => ({
   from: 21 * 60 + 30,
   to: 23 * 60,
 });
-function describeBanal(b: Banal): string {
-  const days = b.days.length && b.days.length < 7 ? ` · puede caer ${daysLabel(b.days)}` : '';
-  const when = b.pref === 'manana' ? ' · mañanas' : b.pref === 'tarde' ? ' · tardes' : '';
-  return `${b.times}× semana · ${fmtDuration(b.minutes)}${days}${when}`;
-}
 export function banalToTask(b: Banal): NewTaskInput {
   const days = b.days.length && b.days.length < 7 ? b.days : undefined;
   return {

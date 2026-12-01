@@ -184,6 +184,8 @@ export interface Profile {
   workDays: number[]; // Date.getDay(): 0 = domingo
   workStart: number;
   workEnd: number;
+  /** jornada partida: segunda parte (los mismos días) */
+  work2?: { start: number; end: number };
   /** horario distinto para algún día (clave: Date.getDay()) */
   workByDay?: Record<number, WorkHours>;
   commute: number;
@@ -217,7 +219,7 @@ export interface Profile {
   createdAt: string;
 }
 
-export type LifeArea = 'trabajo' | 'proyectos' | 'relaciones' | 'salud' | 'ocio' | 'banalidades' | 'hogar';
+export type LifeArea = 'trabajo' | 'proyectos' | 'relaciones' | 'salud' | 'cuidado' | 'ocio' | 'banalidades' | 'hogar';
 export interface AreaTarget {
   /** horas al mes */
   hours: number;

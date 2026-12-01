@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { catById, taskColor } from '../types';
 import { energyFor, sessionsOn, type Interval } from '../lib/scheduler';
 import { timesLabel } from '../lib/suggestions';
 import type { Tip } from '../lib/tips';
-import { fmtDuration, fmtLong, minToHm, nowMinutes } from '../lib/time';
+import { addDays, fmtDuration, fmtLong, minToHm, nowMinutes } from '../lib/time';
 import { CatIcon, CatMark, EnergyIcon, Icon } from './Icons';
 import { DayAgenda, type Block } from './DayAgenda';
 import { PALETTES, type PaletteId } from '../lib/palettes';
@@ -223,6 +223,9 @@ export function TodayView(props: Props) {
   const p = state.profile!;
   const energy = energyFor(state, today);
   const declared = state.energy[today] != null;
+  // «Ver mañana»: vuelve a hoy solo al cambiar de pestaña (este componente se desmonta)
+  const [showTomorrow, setShowTomorrow] = useState(false);
+  const tomorrow = addDays(today, 1);
 
   return (
     <div className="view today-simple">
@@ -278,20 +281,32 @@ export function TodayView(props: Props) {
         />
       </div>
 
-      <h2 className="section-title">Tu día</h2>
-      <p className="muted small section-sub">Toca una tarea para marcarla como hecha o editarla. El círculo de la derecha la marca de un toque.</p>
+      <div className="day-head">
+        <h2 className="section-title">{showTomorrow ? `Mañana, ${fmtLong(tomorrow).split(',')[0]}` : 'Tu día'}</h2>
+        <button className="day-switch-btn" onClick={() => setShowTomorrow((x) => !x)}>
+          {showTomorrow ? '‹ Volver a hoy' : 'Ver mañana ›'}
+        </button>
+      </div>
+      <p className="muted small section-sub">
+        {showTomorrow ? 'Así pinta mañana. Toca una tarea para verla o moverla.' : 'Toca una tarea para marcarla como hecha o editarla. El círculo de la derecha la marca de un toque.'}
+      </p>
       <div className="card today-agenda">
-        <DayAgenda
-          state={state}
-          date={today}
-          now={nowMinutes()}
-          onTap={props.onTap}
-          onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
-          onTapTime={props.onTapTime}
-          onTapGap={props.onTapGap}
-          onDrop={props.onDrop}
-          onTapBlock={props.onTapBlock}
-        />
+        {showTomorrow ? (
+          <DayAgenda key="manana" state={state} date={tomorrow} onTap={props.onTap} onToggle={props.onTap} onDrop={props.onDrop} />
+        ) : (
+          <DayAgenda
+            key="hoy"
+            state={state}
+            date={today}
+            now={nowMinutes()}
+            onTap={props.onTap}
+            onToggle={(s) => (s.status === 'done' ? props.onUndo(s) : props.onComplete(s))}
+            onTapTime={props.onTapTime}
+            onTapGap={props.onTapGap}
+            onDrop={props.onDrop}
+            onTapBlock={props.onTapBlock}
+          />
+        )}
       </div>
 
     </div>

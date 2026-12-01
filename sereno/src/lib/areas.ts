@@ -9,7 +9,8 @@ export const AREAS: Record<LifeArea, { label: string; color: string; icon: strin
   trabajo: { label: 'Trabajo', color: '#5B6676', icon: 'trabajo', hint: 'Tu jornada y lo del trabajo' },
   proyectos: { label: 'Proyectos', color: '#6B8BE6', icon: 'proyectos', hint: 'Lo que construyes' },
   relaciones: { label: 'Relaciones', color: '#E8608A', icon: 'familia', hint: 'Familia, pareja y amigos' },
-  salud: { label: 'Salud', color: '#4FB08A', icon: 'bienestar', hint: 'Deporte, descanso, cuidarte' },
+  salud: { label: 'Salud', color: '#4FB08A', icon: 'bienestar', hint: 'Deporte y moverte' },
+  cuidado: { label: 'Cuidado personal', color: '#4FBCD0', icon: 'autocuidado', hint: 'Tiempo para ti: leer, descansar, mimarte' },
   ocio: { label: 'Ocio', color: '#9C7AE2', icon: 'aficiones', hint: 'Aficiones y retos' },
   banalidades: { label: 'Banalidades', color: '#B58BE6', icon: 'game', hint: 'Lo que haces porque sí' },
   hogar: { label: 'Casa y gestiones', color: '#93B95E', icon: 'hogar', hint: 'Recados, casa, papeles' },
@@ -36,7 +37,7 @@ export function areaMinutes(state: AppState, from: string, to: string, mode: 'do
     const last = mode === 'done' ? (to < today ? to : addDays(today, -1)) : to;
     for (let d = from; d <= last; d = addDays(d, 1)) {
       const w = workHours(p, d);
-      if (w) out.trabajo += w.end - w.start;
+      if (w) out.trabajo += w.end - w.start + (p.work2 ? Math.max(0, p.work2.end - p.work2.start) : 0);
     }
   }
   return out;
@@ -58,15 +59,15 @@ export function targetStatus(minutes: number, target?: AreaTarget, scale = 1): {
 }
 
 /** Áreas que se reparten tu tiempo libre (el trabajo es una roca: no entra en el %) */
-export const FREE_AREAS: LifeArea[] = ['proyectos', 'relaciones', 'salud', 'ocio', 'banalidades', 'hogar'];
+export const FREE_AREAS: LifeArea[] = ['proyectos', 'relaciones', 'salud', 'cuidado', 'ocio', 'banalidades', 'hogar'];
 
 /** Preferencias de un toque: cómo repartir tu tiempo libre (en %) */
 export const PRESETS: { id: string; label: string; icon: string; pct: Partial<Record<LifeArea, number>> }[] = [
-  { id: 'equilibrio', label: 'Equilibrio', icon: 'balance', pct: { proyectos: 20, relaciones: 25, salud: 20, ocio: 15, banalidades: 10, hogar: 10 } },
-  { id: 'social', label: 'Más vida social', icon: 'familia', pct: { relaciones: 40, salud: 15, proyectos: 10, ocio: 15, banalidades: 10, hogar: 10 } },
-  { id: 'proyectos', label: 'Darle caña a mis proyectos', icon: 'proyectos', pct: { proyectos: 40, salud: 15, relaciones: 15, ocio: 10, banalidades: 10, hogar: 10 } },
-  { id: 'salud', label: 'Cuidarme más', icon: 'bienestar', pct: { salud: 35, relaciones: 20, proyectos: 15, ocio: 10, banalidades: 10, hogar: 10 } },
-  { id: 'disfrutar', label: 'Disfrutar más', icon: 'aficiones', pct: { ocio: 30, banalidades: 20, relaciones: 20, salud: 15, proyectos: 5, hogar: 10 } },
+  { id: 'equilibrio', label: 'Equilibrio', icon: 'balance', pct: { proyectos: 20, relaciones: 20, salud: 15, cuidado: 10, ocio: 15, banalidades: 10, hogar: 10 } },
+  { id: 'social', label: 'Más vida social', icon: 'familia', pct: { relaciones: 35, salud: 15, cuidado: 10, proyectos: 10, ocio: 10, banalidades: 10, hogar: 10 } },
+  { id: 'proyectos', label: 'Darle caña a mis proyectos', icon: 'proyectos', pct: { proyectos: 40, salud: 15, cuidado: 10, relaciones: 10, ocio: 5, banalidades: 10, hogar: 10 } },
+  { id: 'salud', label: 'Cuidarme más', icon: 'bienestar', pct: { salud: 25, cuidado: 20, relaciones: 15, proyectos: 15, ocio: 5, banalidades: 10, hogar: 10 } },
+  { id: 'disfrutar', label: 'Disfrutar más', icon: 'aficiones', pct: { ocio: 25, banalidades: 20, relaciones: 20, salud: 10, cuidado: 10, proyectos: 5, hogar: 10 } },
 ];
 
 /** Tus obligaciones (rocas) de ese día, que tampoco son tiempo libre */

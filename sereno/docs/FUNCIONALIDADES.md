@@ -432,6 +432,22 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Bonsái: se ven siempre todas las áreas, aunque aún estén a cero |
 | ✅ | Calendario semanal: todas las teselas llevan su texto, también las cortas |
 
+## 25. Novedades v25: jornada partida de verdad, reparto con sentido y arrastrar en la semana
+
+| | Funcionalidad |
+|---|---|
+| ✅ | «✂ Partir» ya no duplica la tarea: añade un segundo tramo en la misma tarjeta («de 9 a 13:30 y de 15:30 a 18»). En el trabajo, la comida cae en el hueco |
+| ✅ | Obligaciones sugeridas de un toque: Trabajar, Ducha, Comida y Cena |
+| ✅ | El calendario de rocas (y el final) enseña los próximos 7 días desde hoy, con las rocas de hoy aunque su hora ya haya pasado |
+| ✅ | Último paso de la encuesta: «Empezando a cambiar cosas» con «este es tu calendario provisional» |
+| ✅ | Banalidades rediseñadas: tarjeta limpia con resumen (veces, rato, cuándo, días) y un botón «Cambiar» que abre los ajustes ordenados |
+| ✅ | Mover: «Que Sereno busque el mejor hueco» o «Lo elijo yo: día y hora» (sin «descartar hoy») |
+| ✅ | Reparto con sentido: no se amontona la misma área en un día (sobre todo ocio y banalidades) y las banalidades van por la tarde, como premio después del esfuerzo |
+| ✅ | En Proyectos, al tocar un área se ven las tareas que la componen, con ✎ para pasarlas a otra área si hay un error |
+| ✅ | Nueva área: **Cuidado personal** (tiempo para ti), también en las preferencias y en el bonsái |
+| ✅ | Calendario semanal: mantén pulsada una tarea y arrástrala a otro día u hora |
+| ✅ | En Hoy, junto a «Tu día», botón «Ver mañana ›» (vuelve a hoy al cambiar de pestaña) |
+
 ---
 
 ## Hoja de ruta técnica

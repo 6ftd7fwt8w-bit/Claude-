@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { AppState, AreaTarget, LifeArea, Task } from '../types';
+import type { AppState, AreaTarget, CategoryId, LifeArea, Task } from '../types';
 import { Harmony } from './Harmony';
 import { catById } from '../types';
 import { firstPlanned } from '../lib/scheduler';
@@ -19,9 +19,11 @@ export function ProjectsView({
   onAdd,
   onTarget,
   onPreset,
+  onReassign,
 }: {
   onTarget: (area: LifeArea, t: AreaTarget | null) => void;
   onPreset: (targets: Partial<Record<LifeArea, AreaTarget>>, preset: string) => void;
+  onReassign: (taskId: string, patch: { category: CategoryId; role?: Task['role'] }) => void;
   state: AppState;
   today: string;
   onOpen: (t: Task) => void;
@@ -47,7 +49,7 @@ export function ProjectsView({
         <h1>Proyectos y aficiones</h1>
       </header>
 
-      <Harmony state={state} today={today} onTarget={onTarget} onPreset={onPreset} />
+      <Harmony state={state} today={today} onTarget={onTarget} onPreset={onPreset} onReassign={onReassign} onEditTask={(t) => (t.kind === 'flexible' ? onOpen(t) : onEdit(t))} />
 
       <section className="section">
         <h2 className="section-title">Tus proyectos</h2>

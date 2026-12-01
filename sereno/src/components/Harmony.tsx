@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from 'react';
-import type { AppState, AreaTarget, LifeArea } from '../types';
-import { AREAS, FREE_AREAS, PRESETS, areaMinutes, freeLeftThisMonth, monthFreeMinutes, monthRange, targetStatus, targetsFromPct } from '../lib/areas';
+import type { AppState, AreaTarget, CategoryId, LifeArea, Task } from '../types';
+import { AREAS, AREA_IDS, FREE_AREAS, areaOf, PRESETS, areaMinutes, freeLeftThisMonth, monthFreeMinutes, monthRange, targetStatus, targetsFromPct } from '../lib/areas';
 import { fmtDuration } from '../lib/time';
-import { Icon, type IconName } from './Icons';
+import { CatIcon, Icon, type IconName } from './Icons';
 import { Sheet } from './ui';
 
 /** Donut de cómo se reparte el mes entre las áreas de la vida */
@@ -52,11 +52,15 @@ export function Harmony({
   today,
   onTarget,
   onPreset,
+  onReassign,
+  onEditTask,
 }: {
   state: AppState;
   today: string;
   onTarget: (area: LifeArea, t: AreaTarget | null) => void;
   onPreset: (targets: Partial<Record<LifeArea, AreaTarget>>, preset: string) => void;
+  onReassign: (taskId: string, patch: { category: CategoryId; role?: Task['role'] }) => void;
+  onEditTask: (t: Task) => void;
 }) {
   const [editing, setEditing] = useState<LifeArea | null>(null);
   const month = today.slice(0, 7);
@@ -172,6 +176,12 @@ export function Harmony({
       {editing && (
         <TargetSheet
           area={editing}
+          tasks={state.tasks.filter((t) => !t.archived && !t.coach && !t.valueBlock && areaOf(t) === editing)}
+          onReassign={onReassign}
+          onEditTask={(t) => {
+            setEditing(null);
+            onEditTask(t);
+          }}
           current={state.areaTargets?.[editing]}
           planned={plan[editing]}
           free={free}
@@ -186,7 +196,39 @@ export function Harmony({
   );
 }
 
-function TargetSheet({ area, current, planned, free, onSave, onClose }: { area: LifeArea; current?: AreaTarget; planned: number; free: number; onSave: (t: AreaTarget | null) => void; onClose: () => void }) {
+const AREA_TO: Record<LifeArea, { category: CategoryId; role?: Task['role'] }> = {
+  trabajo: { category: 'trabajo' },
+  proyectos: { category: 'proyectos' },
+  relaciones: { category: 'social' },
+  salud: { category: 'bienestar' },
+  cuidado: { category: 'autocuidado' },
+  ocio: { category: 'aficiones', role: 'aspiracion' },
+  banalidades: { category: 'aficiones', role: 'banalidad' },
+  hogar: { category: 'hogar' },
+};
+
+function TargetSheet({
+  area,
+  current,
+  planned,
+  free,
+  tasks,
+  onSave,
+  onClose,
+  onReassign,
+  onEditTask,
+}: {
+  area: LifeArea;
+  current?: AreaTarget;
+  planned: number;
+  free: number;
+  tasks: Task[];
+  onSave: (t: AreaTarget | null) => void;
+  onClose: () => void;
+  onReassign: (taskId: string, patch: { category: CategoryId; role?: Task['role'] }) => void;
+  onEditTask: (t: Task) => void;
+}) {
+  const [fixing, setFixing] = useState<string | null>(null);
   const a = AREAS[area];
   const [kind, setKind] = useState<AreaTarget['kind']>(current?.kind ?? (area === 'banalidades' ? 'max' : 'min'));
   const [pct, setPct] = useState(current?.pct ?? (current && free ? Math.round(((current.hours * 60) / free) * 100) : 15));
@@ -224,6 +266,49 @@ function TargetSheet({ area, current, planned, free, onSave, onClose }: { area: 
       <button className="btn primary wide" onClick={() => onSave({ kind, hours, pct })}>
         Guardar
       </button>
+
+      <div className="area-tasks">
+        <p className="h3">Lo que cuenta aquí ({tasks.length})</p>
+        {tasks.length === 0 && <p className="muted small">Aún no hay nada en esta área.</p>}
+        {tasks.map((t) => (
+          <div key={t.id} className="area-task">
+            <div className="at-row">
+              <CatIcon cat={t.category} title={t.title} size={32} />
+              <span className="grow">
+                <strong>{t.title}</strong>
+                <small>{t.kind === 'flexible' ? `${fmtDuration(t.totalMinutes)} en total` : t.kind === 'evento' ? 'Una vez' : `${fmtDuration(t.totalMinutes)} · ${t.timesPerMonth ? `${t.timesPerMonth}×/mes` : `${t.timesPerWeek ?? 1}×/semana`}`}</small>
+              </span>
+              <button className="at-edit" aria-label={`Cambiar ${t.title}`} onClick={() => setFixing(fixing === t.id ? null : t.id)}>
+                ✎
+              </button>
+            </div>
+            {fixing === t.id && (
+              <div className="at-fix">
+                <small>¿Dónde va?</small>
+                <div className="chips">
+                  {AREA_IDS.filter((x) => x !== area).map((x) => (
+                    <button
+                      key={x}
+                      className="chip"
+                      style={{ '--chip': AREAS[x].color } as CSSProperties}
+                      onClick={() => {
+                        const to = AREA_TO[x];
+                        onReassign(t.id, { category: to.category, role: to.role ?? (t.role === 'banalidad' ? 'aspiracion' : t.role) });
+                        setFixing(null);
+                      }}
+                    >
+                      {AREAS[x].label}
+                    </button>
+                  ))}
+                </div>
+                <button className="link" onClick={() => onEditTask(t)}>
+                  Editar la tarea entera ›
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
       {current && (
         <button className="btn ghost wide" onClick={() => onSave(null)}>
           Quitar {current.kind === 'max' ? 'el límite' : 'el objetivo'}

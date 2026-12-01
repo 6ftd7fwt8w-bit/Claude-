@@ -81,7 +81,7 @@ describe('preferencias de armonía', () => {
     const free = monthFreeMinutes(s, '2026-12');
     expect(free).toBeGreaterThan(60 * 60);
     const t = targetsFromPct(PRESETS[1].pct, free);
-    expect(t.relaciones!.hours).toBe(Math.round((0.4 * free) / 60));
+    expect(t.relaciones!.hours).toBe(Math.round((0.35 * free) / 60));
     expect(t.banalidades!.kind).toBe('max');
   });
 });

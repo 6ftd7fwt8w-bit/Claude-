@@ -16,7 +16,9 @@ export function CalendarView({
   onTap,
   onTapBlock,
   onAddDay,
+  onDrop,
 }: {
+  onDrop: (s: Session, date: string, start: number) => void;
   state: AppState;
   today: string;
   onTap: (s: Session) => void;
@@ -103,6 +105,7 @@ export function CalendarView({
               today={today}
               onTap={onTap}
               onTapBlock={onTapBlock}
+              onDrop={onDrop}
               onDay={(d) => {
                 setSelected(d);
                 setMode('dia');
@@ -140,6 +143,7 @@ export function CalendarView({
               now={selected === today ? nowMinutes() : undefined}
               onTap={onTap}
               onTapBlock={onTapBlock}
+              onDrop={onDrop}
             />
           </div>
           <ColorLegend />

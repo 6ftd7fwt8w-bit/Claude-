@@ -31,6 +31,7 @@ export function baseBlocks(state: AppState, date: string): Block[] {
     for (const piece of complement(breaks, w.start, w.end)) {
       out.push({ ...piece, label: remote ? 'Teletrabajo' : 'Trabajo', kind: 'work', icon: remote ? 'laptop' : 'trabajo' });
     }
+    if (p.work2 && p.work2.end > p.work2.start) out.push({ start: p.work2.start, end: p.work2.end, label: remote ? 'Teletrabajo' : 'Trabajo', kind: 'work', icon: remote ? 'laptop' : 'trabajo' });
     for (const b of breaks) out.push({ ...b, label: 'Pausa', kind: 'pause', icon: 'coffee' });
   }
   const meals = mealsFor(p, date);

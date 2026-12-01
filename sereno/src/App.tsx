@@ -10,7 +10,6 @@ import {
   setAreaTarget,
   setAreaTargets,
   autoMove,
-  skipSession,
   fixConflict,
   type Interval,
   archiveTask,
@@ -401,6 +400,7 @@ export default function App() {
             today={today}
             onTap={setActing}
             onTapBlock={(date, block, minute) => setBlockAt({ date, block, minute })}
+            onDrop={(x, date, start) => say(act((st, ctx) => moveSession(st, x.id, date, start, ctx)))}
             onAddDay={(date) => {
               setCapture({ date });
               setModal('capture');
@@ -422,6 +422,10 @@ export default function App() {
             }}
             onTarget={(area, t) => say(act((st, ctx) => setAreaTarget(st, area, t, ctx)))}
             onPreset={(targets, preset) => say(act((st, ctx) => setAreaTargets(st, targets, preset, ctx)))}
+            onReassign={(id, patch) => {
+              act((st, ctx) => editTask(st, id, patch, ctx));
+              say('Cambiado de área. Las cuentas ya están al día.');
+            }}
           />
         )}
         {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} onBreathe={() => setModal('breathe')} />}
@@ -681,11 +685,7 @@ export default function App() {
             setMoving(undefined);
             say(act((st, ctx) => autoMove(st, id, ctx)));
           }}
-          onSkip={() => {
-            const id = moving.id;
-            setMoving(undefined);
-            say(act((st, ctx) => skipSession(st, id, ctx)));
-          }}
+
         />
       )}
       {modal === 'energy' && (

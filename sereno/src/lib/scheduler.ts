@@ -99,6 +99,8 @@ export function baseBusy(p: Profile, date: string): Interval[] {
     // las pausas abren pequeños huecos dentro de la jornada
     const gaps = breaksFor(p, date).map((b) => ({ start: b.start, end: b.start + b.duration }));
     busy.push(...complement(gaps, work.start, work.end));
+    // jornada partida: la segunda parte también es roca
+    if (p.work2 && p.work2.end > p.work2.start) busy.push({ start: p.work2.start, end: p.work2.end + commute });
   }
   const meals = mealsFor(p, date);
   busy.push(meals.lunch, meals.dinner);
@@ -289,6 +291,8 @@ export function prefersLate(p: Profile, task: Task): boolean {
   if (task.timeOfDay === 'tarde' || task.timeOfDay === 'noche') return true;
   if (task.timeOfDay === 'manana') return false;
   if (task.category === 'social' || task.category === 'autocuidado') return true;
+  // el ocio y las banalidades, como premio después del esfuerzo
+  if (task.role === 'banalidad' || task.category === 'aficiones') return true;
   if (task.category === 'proyectos' || task.category === 'trabajo') return p.chronotype === 'noche';
   return false;
 }
@@ -337,6 +341,10 @@ export function placeChunks(
     return { sessions, placed, unplaced };
   }
   const preferLate = prefersLate(p, task);
+  const taskById = new Map(state.tasks.map((t) => [t.id, t]));
+  const myArea = areaOf(task);
+  // el ocio sin culpa, repartido: como mucho uno al día si se puede
+  const areaWeight = myArea === 'banalidades' || myArea === 'ocio' ? 6 : 2;
   const baseRange = TIME_RANGES[task.timeOfDay ?? 'cualquiera'];
   const range = {
     start: task.after != null ? Math.max(baseRange.start, task.after) : baseRange.start,
@@ -349,9 +357,12 @@ export function placeChunks(
         const load = plannedMinutes(sessions, d);
         const cap = capacity({ ...state, sessions }, d);
         const same = sessions.filter((s) => s.taskId === task.id && s.date === d).length;
+        // cuántas cosas de la misma área hay ya ese día (para no llenar un día de lo mismo)
+        const sameArea = sessions.filter((s) => s.date === d && s.taskId !== task.id && areaOf(taskById.get(s.taskId)) === myArea).length;
         return {
           d,
           i,
+          sameArea,
           rem: cap - load,
           green: cap * GREEN - load, // margen antes de que el día deje de ser "tranquilo"
           same,
@@ -365,7 +376,7 @@ export function placeChunks(
         // a hora fija: esa hora, aunque coincida con otra cosa (lo ha decidido la persona)
         const start =
           task.fixedStart != null
-            ? task.fixedStart >= notBeforeFor(x.d, ctx)
+            ? task.role === 'obligacion' || task.fixedStart >= notBeforeFor(x.d, ctx)
               ? task.fixedStart
               : null
             : findSlot(p, x.d, sessions, chunk, notBeforeFor(x.d, ctx), preferLate, weekendRange(p, task, x.d) ?? range);
@@ -378,10 +389,10 @@ export function placeChunks(
 
     // 1º: el día más cercano donde cabe y el día sigue siendo "verde" (empezar pronto, sin agobio)
     let s = tryDays(
-      scored.filter((x) => x.green >= chunk).sort((a, b) => a.i + a.same * 3 - (b.i + b.same * 3)),
+      scored.filter((x) => x.green >= chunk).sort((a, b) => a.i + a.same * 3 + a.sameArea * areaWeight - (b.i + b.same * 3 + b.sameArea * areaWeight)),
     );
     // 2º: donde quepa sin pasarse de la capacidad, el que más hueco tenga
-    if (!s) s = tryDays(scored.filter((x) => x.rem >= chunk).sort((a, b) => b.rem - b.same * 120 - (a.rem - a.same * 120)));
+    if (!s) s = tryDays(scored.filter((x) => x.rem >= chunk).sort((a, b) => b.rem - b.same * 120 - b.sameArea * 60 - (a.rem - a.same * 120 - a.sameArea * 60)));
     // 3º: si no cabe, el día menos cargado que tenga un hueco (el día se pondrá naranja/rojo)
     if (!s) s = tryDays([...scored].sort((a, b) => a.ratio - b.ratio || a.i - b.i));
 
@@ -1061,6 +1072,7 @@ export interface TaskPatch {
   icon?: string;
   /** null = empieza ya */
   startDate?: string | null;
+  role?: Task['role'];
   perWeek?: number;
 }
 
@@ -1089,6 +1101,7 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
     before: patch.before === null ? undefined : (patch.before ?? old.before),
     startDate: patch.startDate === null ? undefined : (patch.startDate ?? old.startDate),
     perWeek: patch.perWeek ?? old.perWeek,
+    role: patch.role ?? old.role,
     allowWeekend: patch.allowWeekend ?? old.allowWeekend,
     dayType: patch.dayType ? (patch.dayType === 'any' ? undefined : patch.dayType) : old.dayType,
     notes: patch.notes !== undefined ? patch.notes.trim() || undefined : old.notes,

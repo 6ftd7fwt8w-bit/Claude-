@@ -5,7 +5,7 @@
  */
 import type { LifeArea, Task } from '../types';
 
-export const AREA_IDS: LifeArea[] = ['trabajo', 'proyectos', 'relaciones', 'salud', 'ocio', 'banalidades', 'hogar'];
+export const AREA_IDS: LifeArea[] = ['trabajo', 'proyectos', 'relaciones', 'salud', 'cuidado', 'ocio', 'banalidades', 'hogar'];
 
 export function areaOf(t: Pick<Task, 'category' | 'role'> | undefined): LifeArea {
   if (!t) return 'ocio';
@@ -20,8 +20,9 @@ export function areaOf(t: Pick<Task, 'category' | 'role'> | undefined): LifeArea
     case 'social':
       return 'relaciones';
     case 'bienestar':
-    case 'autocuidado':
       return 'salud';
+    case 'autocuidado':
+      return 'cuidado';
     case 'aficiones':
       return 'ocio';
     default:
