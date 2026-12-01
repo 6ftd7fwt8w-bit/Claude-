@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE, emptyState, type AppState, type Task } from '../types';
 import { addTask, type Ctx } from './scheduler';
-import { URGENCY_COLOR, colorOf, postponeWithProgress, urgencyOf } from './kinds';
+import { PROJECT_COLOR, URGENCY_COLOR, colorOf, postponeWithProgress, urgencyOf } from './kinds';
 import { buildPlan, dutyTasks, profileWithDuties } from './onboard';
 import { addDays } from './time';
 
@@ -19,7 +19,9 @@ describe('semáforo de proyectos', () => {
     expect(urgencyOf(a.state, a.task, TODAY).level).toBe('verde');
     const b = proj(base(), 20 * 60, addDays(TODAY, 4));
     expect(urgencyOf(b.state, b.task, TODAY).level).toBe('rojo');
-    expect(colorOf(b.state, b.task, TODAY)).toBe(URGENCY_COLOR.rojo);
+    // los proyectos van siempre en azul; la urgencia va en su punto de color
+    expect(colorOf(b.state, b.task, TODAY)).toBe(PROJECT_COLOR);
+    expect(URGENCY_COLOR.rojo).toBe('#E0574A');
   });
 
   it('cada dos aplazamientos sube un nivel', () => {

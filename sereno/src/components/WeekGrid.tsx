@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AppState, Session } from '../types';
 import { bedEff, sessionsOn } from '../lib/scheduler';
-import { WORK_COLOR, colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
+import { URGENCY_COLOR, WORK_COLOR, colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
 import { addDays, minToHm } from '../lib/time';
 import { baseBlocks, freeGaps, type Block } from './DayAgenda';
 import type { Interval } from '../lib/scheduler';
@@ -176,6 +176,7 @@ export function WeekGrid({
                   >
                     {s.status === 'done' && <i className="wg-tick" aria-label="Hecha">✓</i>}
                     {proj && <i className="wg-prog" style={{ width: `${Math.round(urgencyOf(state, t!, today).pct * 100)}%` }} aria-hidden="true" />}
+                    {proj && <i className="wg-urg" style={{ background: URGENCY_COLOR[urgencyOf(state, t!, today).level] }} aria-label="Urgencia" />}
                     {(
                       <span style={single ? { WebkitLineClamp: Math.max(1, Math.floor((h - 4) / 16)) } : { WebkitLineClamp: Math.max(1, Math.floor((h - 3) / 9)) }}>
                         {t?.title}
@@ -214,7 +215,7 @@ export function ColorLegend({ compact }: { compact?: boolean; state?: AppState }
         <i className="lg2 rock" style={{ '--c': '#8797AD' } as CSSProperties} /> No se mueve
       </span>
       <span>
-        <i className="lg2 urg proj-mark" /> Proyecto: de verde a rojo
+        <i className="lg2 proj-mark" style={{ '--c': '#5B7FD6' } as CSSProperties} /> Proyecto <i className="lg-dots" /> urgencia
       </span>
     </div>
   );

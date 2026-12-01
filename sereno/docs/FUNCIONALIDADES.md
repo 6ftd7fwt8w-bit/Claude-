@@ -481,6 +481,17 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Añadir vuelve a ser solo escribir (sin listado) |
 | ✅ | Menos texto en todas las pantallas |
 
+## 28. Novedades v28: colores coherentes, armonía que cuenta lo hecho y sugerencias para completar el mes
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Una paleta coherente: cada área tiene su color (salud verde, relaciones rosa, cuidado turquesa, ocio violeta, banalidades naranja suave, casa mostaza, trabajo piedra, básicos gris) y todas las tareas lo usan, en el calendario, en Proyectos y en Armonía |
+| ✅ | Los proyectos siempre en **azul**; su urgencia va en un **punto** de verde a rojo (en el calendario y en su tarjeta) |
+| ✅ | Armonía: la barra de cada área se llena **solo con lo hecho**; al lado, las horas planificadas y tu objetivo |
+| ✅ | **Para completar tu mes**: al menos 3 ideas para las áreas que van por detrás (o a cero), con cuánto haría falta (p. ej. «Quedar con amigos · 3× semana · 1 h · faltan 47 h»). Un toque y se añade |
+| ✅ | Al añadir algo puntual, lo que choque se recoloca y lo que había sugerido Sereno se quita |
+| ✅ | Calendario final de la encuesta: «Provisional: se reajusta solo cada vez que añades algo, para que todo encaje» |
+
 ---
 
 ## Hoja de ruta técnica

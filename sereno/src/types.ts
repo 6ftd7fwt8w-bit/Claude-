@@ -9,16 +9,17 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'bienestar', label: 'Bienestar', emoji: '◎', color: '#4FB08A' },
-  { id: 'familia', label: 'Familia', emoji: '⌂', color: '#F0875A' },
-  { id: 'pareja', label: 'Amor y pareja', emoji: '♡', color: '#E8608A' },
-  { id: 'social', label: 'Amigos y vida social', emoji: '⁂', color: '#F2B33D' },
-  { id: 'proyectos', label: 'Proyectos', emoji: '✦', color: '#6B8BE6' },
-  { id: 'aficiones', label: 'Aficiones', emoji: '❖', color: '#9C7AE2' },
-  { id: 'autocuidado', label: 'Cuidado personal', emoji: '☾', color: '#4FBCD0' },
-  { id: 'hogar', label: 'Hogar', emoji: '▢', color: '#93B95E' },
-  { id: 'gestiones', label: 'Gestiones y papeles', emoji: '≡', color: '#8797AD' },
-  { id: 'trabajo', label: 'Trabajo', emoji: '⬡', color: '#C2834F' },
+  // los colores son los de su área en Armonía (una paleta, sin colores sueltos)
+  { id: 'bienestar', label: 'Bienestar', emoji: '◎', color: '#4DAA7F' },
+  { id: 'familia', label: 'Familia', emoji: '⌂', color: '#E07A9B' },
+  { id: 'pareja', label: 'Amor y pareja', emoji: '♡', color: '#E07A9B' },
+  { id: 'social', label: 'Amigos y vida social', emoji: '⁂', color: '#E07A9B' },
+  { id: 'proyectos', label: 'Proyectos', emoji: '✦', color: '#5B7FD6' },
+  { id: 'aficiones', label: 'Aficiones', emoji: '❖', color: '#9478D6' },
+  { id: 'autocuidado', label: 'Cuidado personal', emoji: '☾', color: '#3FA3B5' },
+  { id: 'hogar', label: 'Hogar', emoji: '▢', color: '#C9A43F' },
+  { id: 'gestiones', label: 'Gestiones y papeles', emoji: '≡', color: '#C9A43F' },
+  { id: 'trabajo', label: 'Trabajo', emoji: '⬡', color: '#8E8072' },
   { id: 'basicos', label: 'Cuidados básicos', emoji: '•', color: '#9AA3B2' },
 ];
 
@@ -29,8 +30,10 @@ export function catById(id: CategoryId): Category {
 /** cada proyecto y afición tiene su propio color, para distinguirlos en la agenda */
 export const TASK_COLORS = ['#6B8BE6', '#E8608A', '#3FB3A3', '#9C7AE2', '#F0875A', '#4FA3DB', '#D16FB5', '#6FAE5B', '#F2B33D', '#8797AD'];
 
-export function taskColor(t: Pick<Task, 'category' | 'color'> | undefined): string {
-  return t?.color ?? catById(t?.category ?? 'bienestar').color;
+/** color de una tarea: el de su área (las banalidades, naranja suave). Sin colores sueltos por tarea. */
+export function taskColor(t: (Pick<Task, 'category'> & Partial<Pick<Task, 'color' | 'role'>>) | undefined): string {
+  if (t?.role === 'banalidad') return '#E8975A';
+  return catById(t?.category ?? 'bienestar').color;
 }
 
 /** Tarea guardada en favoritos */

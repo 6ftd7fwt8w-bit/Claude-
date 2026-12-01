@@ -9,16 +9,18 @@ import { catById, type LifeArea } from '../types';
 import { areaOf } from './areaOf';
 /** colores de las áreas (los mismos que en Armonía) */
 export const AREA_COLOR: Record<LifeArea, string> = {
-  trabajo: '#C2834F',
-  proyectos: '#6B8BE6',
-  relaciones: '#E8608A',
-  salud: '#4FB08A',
-  cuidado: '#4FBCD0',
-  ocio: '#9C7AE2',
-  banalidades: '#B58BE6',
-  hogar: '#93B95E',
+  trabajo: '#8E8072',
+  proyectos: '#5B7FD6',
+  relaciones: '#E07A9B',
+  salud: '#4DAA7F',
+  cuidado: '#3FA3B5',
+  ocio: '#9478D6',
+  banalidades: '#E8975A',
+  hogar: '#C9A43F',
   basicos: '#9AA3B2',
 };
+/** los proyectos, siempre del mismo azul; su urgencia va en un punto de color */
+export const PROJECT_COLOR = AREA_COLOR.proyectos;
 import { doneMinutes, firstPlanned, replanMissing, postponeSession, type Ctx, type Result } from './scheduler';
 import { diffDays, fmtDuration } from './time';
 
@@ -31,7 +33,7 @@ export const URGENCY_TEXT: Record<Urgency, string> = {
   rojo: 'Esto ya no aguanta más aplazamientos',
 };
 export const ROCK_COLORS = ['#6E7B8B', '#8C7A68', '#5E7A72', '#7C6F8E', '#8B6B6B', '#6A8199'];
-export const WORK_COLOR = '#C2834F'; // el color de la categoría Trabajo
+export const WORK_COLOR = '#8E8072'; // el color del área Trabajo
 export const ASPIRATION_COLOR = '#3E8FC0';
 export const BANAL_COLOR = '#9C6ADE';
 
@@ -65,7 +67,9 @@ export function urgencyOf(state: AppState, t: Task, today: string): { level: Urg
 /** Color de una tarea: el de su categoría (igual en todas partes). Solo los proyectos van con su semáforo. */
 export function colorOf(state: AppState, t: Task | undefined, today: string): string {
   if (!t) return '#8797AD';
-  if (isProjectTask(t)) return URGENCY_COLOR[urgencyOf(state, t, today).level];
+  if (isProjectTask(t)) return PROJECT_COLOR;
+  void state;
+  void today;
   // el mismo color que su área en Armonía (salud, relaciones, ocio…)
   return AREA_COLOR[areaOf(t)] ?? catById(t.category).color;
 }

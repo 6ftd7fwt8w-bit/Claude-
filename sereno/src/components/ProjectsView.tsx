@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { AppState, Task } from '../types';
 import { catById } from '../types';
 import { firstPlanned } from '../lib/scheduler';
-import { URGENCY_COLOR, URGENCY_TEXT, colorOf, isProjectTask, urgencyOf, type Urgency } from '../lib/kinds';
+import { PROJECT_COLOR, URGENCY_COLOR, URGENCY_TEXT, colorOf, isProjectTask, urgencyOf, type Urgency } from '../lib/kinds';
 import { addDays, fmtDuration, fmtRelative, fmtShort, minToHm, weekStart } from '../lib/time';
 import { timesLabel } from '../lib/suggestions';
 import { CatIcon, Icon } from './Icons';
@@ -68,7 +68,8 @@ export function ProjectsView({
           const r = 28;
           const c = 2 * Math.PI * r;
           const next = firstPlanned(state, t.id, today);
-          const color = URGENCY_COLOR[u.level];
+          const color = PROJECT_COLOR;
+          const urg = URGENCY_COLOR[u.level];
           return (
             <button key={t.id} className={`proj urg-${u.level}`} style={{ '--c': color } as CSSProperties} onClick={() => onOpen(t)}>
               <span className="proj-ring">
@@ -91,7 +92,7 @@ export function ProjectsView({
                   <b>{Math.round(u.pct * 100)} % hecho</b> · quedan {fmtDuration(Math.max(0, t.totalMinutes - Math.round(u.pct * t.totalMinutes)))}
                 </small>
                 <span className="proj-urg">
-                  <i style={{ background: color }} />
+                  <i style={{ background: urg }} />
                   {u.text}
                 </span>
                 {next && (
@@ -110,7 +111,7 @@ export function ProjectsView({
         <h2 className="section-title">Tus retos</h2>
         <div className="habit-grid">
           {retos.map((t) => (
-            <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
+            <HabitTile key={t.id} t={t} done={weekDone(t)} color={colorOf(state, t, today)} onClick={() => onEdit(t)} />
           ))}
         </div>
         <AddBtn label="Añadir reto" onClick={() => onAdd({ kind: 'repite', role: 'aspiracion' })} />
@@ -120,7 +121,7 @@ export function ProjectsView({
         <h2 className="section-title">Tus banalidades</h2>
         <div className="habit-grid">
           {banal.map((t) => (
-            <HabitTile key={t.id} t={t} done={weekDone(t)} color={catById(t.category).color} onClick={() => onEdit(t)} />
+            <HabitTile key={t.id} t={t} done={weekDone(t)} color={colorOf(state, t, today)} onClick={() => onEdit(t)} />
           ))}
         </div>
         <AddBtn label="Añadir banalidad" onClick={() => onAdd({ kind: 'repite', role: 'banalidad' })} />

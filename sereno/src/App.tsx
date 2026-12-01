@@ -439,6 +439,7 @@ export default function App() {
                 act((st, ctx) => editTask(st, id, patch, ctx));
                 say('Cambiado de área. Las cuentas ya están al día.');
               }}
+              onAdd={(t) => say(act((st, ctx) => addTask(st, t, ctx)))}
               onEditTask={(t) => {
                 if (t.kind === 'flexible') setOpenedId(t.id);
                 else {

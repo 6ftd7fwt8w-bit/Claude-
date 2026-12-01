@@ -10733,3 +10733,28 @@ button.time-select {
   color: var(--ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
+
+/* ================================================================ v28 */
+.wg-urg,
+.ag-urg {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.ag-urg {
+  top: 8px;
+  right: 44px;
+  width: 10px;
+  height: 10px;
+}
+.lg-dots {
+  display: inline-block;
+  width: 34px;
+  height: 8px;
+  border-radius: 4px;
+  background: radial-gradient(circle at 4px 4px, #3fae7e 3.5px, transparent 4px), radial-gradient(circle at 13px 4px, #e8b23a 3.5px, transparent 4px), radial-gradient(circle at 22px 4px, #ee8a3c 3.5px, transparent 4px), radial-gradient(circle at 31px 4px, #e0574a 3.5px, transparent 4px);
+}

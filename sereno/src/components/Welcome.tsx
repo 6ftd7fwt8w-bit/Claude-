@@ -428,7 +428,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
         {step === 'final' && finalState && (
           <div className="quiz-card">
             <h2 className="quiz-title">Empezando a cambiar cosas{name ? `, ${name}` : ''}</h2>
-            <p className="muted small">Calendario provisional: lo ajustas cuando quieras.</p>
+            <p className="muted small">Provisional: se reajusta solo cada vez que añades algo, para que todo encaje.</p>
             <div className="segmented two final-seg">
               <button className={finalView === 'semana' ? 'on' : ''} onClick={() => setFinalView('semana')}>
                 Semana

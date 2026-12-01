@@ -848,8 +848,12 @@ function resolveConflicts(state: AppState, ev: Session, ctx: Ctx): { state: AppS
   const ids = new Set(clash.map((c) => c.id));
   const from = ev.date < ctx.today ? ctx.today : ev.date;
   let s: AppState = { ...state, sessions: state.sessions.filter((x) => !ids.has(x.id)) };
-  for (const c of clash) s = rehome(s, c, from, ctx);
-  return { state: s, moved: clash.length, note: movedNote(state, s, clash, from, ctx) };
+  // lo que puso Sereno por su cuenta (sugerencias del coach) se quita; lo tuyo se recoloca
+  const byCoach = (c: Session) => !!state.tasks.find((t) => t.id === c.taskId)?.coach;
+  const mine = clash.filter((c) => !byCoach(c));
+  for (const c of mine) s = rehome(s, c, from, ctx);
+  const removed = clash.length - mine.length;
+  return { state: s, moved: clash.length, note: movedNote(state, s, mine, from, ctx) + (removed ? ' He quitado una sugerencia mía que estaba ahí.' : '') };
 }
 
 /** «Compra» → viernes 19:45, … (para que se entienda qué ha cambiado) */

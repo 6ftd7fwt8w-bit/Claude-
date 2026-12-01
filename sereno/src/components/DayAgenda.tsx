@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import type { AppState, Session } from '../types';
 import { catById } from '../types';
-import { colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
+import { URGENCY_COLOR, colorOf, isProjectTask, urgencyOf } from '../lib/kinds';
 import { todayKey } from '../lib/time';
 import { bedAbs, bedEff, breaksFor, complement, isRemote, mealsFor, relaxStart, sessionsOn, workHours, type Interval } from '../lib/scheduler';
 import { fmtDuration, minToHm } from '../lib/time';
@@ -253,6 +253,7 @@ export function DayAgenda({
               </span>
             </button>
             {t && isProjectTask(t) && <i className="ag-prog" style={{ width: `${Math.round(urgencyOf(state, t, todayKey()).pct * 100)}%` }} aria-hidden="true" />}
+            {t && isProjectTask(t) && <i className="ag-urg" style={{ background: URGENCY_COLOR[urgencyOf(state, t, todayKey()).level] }} aria-label="Urgencia" />}
             <button className={`ag-check ${done ? 'on' : ''}`} aria-label={done ? 'Marcar como pendiente' : 'Marcar como hecho'} onClick={() => onToggle(s)}>
               {done ? '✓' : ''}
             </button>
