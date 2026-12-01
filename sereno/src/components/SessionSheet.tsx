@@ -43,7 +43,9 @@ export function SessionSheet({
   const [editing, setEditing] = useState(false);
   const [minutes, setMinutes] = useState(session.duration);
   const [note, setNote] = useState(session.note ?? '');
-  const todaysSteps = task ? (stepsPlan(state, task.id, today).get(session.id) ?? []) : [];
+  // los pasos de esta sesión se quedan en la lista aunque los marques (tachados)
+  const [stepIds] = useState(() => (task ? (stepsPlan(state, task.id, today).get(session.id) ?? []).map((x) => x.id) : []));
+  const todaysSteps = (task?.steps ?? []).filter((x) => stepIds.includes(x.id));
   const act = (fn: () => void) => () => {
     onClose();
     fn();
@@ -139,7 +141,7 @@ export function SessionSheet({
         <div className="ss-steps">
           <p className="ss-label">Para esta sesión</p>
           {todaysSteps.map((st) => (
-            <label key={st.id} className="step-row">
+            <label key={st.id} className={`step-row ${st.done ? 'done' : ''}`}>
               <input type="checkbox" checked={!!st.done} onChange={() => task && onToggleStep(task.id, st.id)} />
               <span>{st.title}</span>
               {st.minutes ? <small className="muted">{fmtDuration(st.minutes)}</small> : null}

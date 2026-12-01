@@ -87,7 +87,7 @@ export function WeekGrid({
               .filter((s) => !only || tasks.get(s.taskId)?.role === 'obligacion')
               .map((s) => {
                 const t = tasks.get(s.taskId);
-                const h = Math.max(10, y(s.start + s.duration) - y(s.start) - 1);
+                const h = Math.max(13, y(s.start + s.duration) - y(s.start) - 1);
                 return (
                   <button
                     key={s.id}
@@ -97,7 +97,7 @@ export function WeekGrid({
                     title={`${t?.title} ${minToHm(s.start)}–${minToHm(s.start + s.duration)}`}
                   >
                     {s.status === 'done' && <i className="wg-tick" aria-label="Hecha">✓</i>}
-                    {h >= 12 && (
+                    {(
                       <span style={single ? { WebkitLineClamp: Math.max(1, Math.floor((h - 4) / 16)) } : { WebkitLineClamp: Math.max(1, Math.floor((h - 3) / 9)) }}>
                         {t?.title}
                         {single && <small> {minToHm(s.start)}–{minToHm(s.start + s.duration)}</small>}

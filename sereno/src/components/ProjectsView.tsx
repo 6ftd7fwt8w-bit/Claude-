@@ -18,13 +18,15 @@ export function ProjectsView({
   onEdit,
   onAdd,
   onTarget,
+  onPreset,
 }: {
   onTarget: (area: LifeArea, t: AreaTarget | null) => void;
+  onPreset: (targets: Partial<Record<LifeArea, AreaTarget>>, preset: string) => void;
   state: AppState;
   today: string;
   onOpen: (t: Task) => void;
   onEdit: (t: Task) => void;
-  onAdd: () => void;
+  onAdd: (preset?: { kind: 'una' | 'repite' | 'proyecto'; role?: 'aspiracion' | 'banalidad' | 'obligacion' }) => void;
 }) {
   const active = state.tasks.filter((t) => !t.archived && !t.valueBlock && !t.coach);
   const projects = active.filter(isProjectTask).map((t) => ({ t, u: urgencyOf(state, t, today) }));
@@ -45,7 +47,7 @@ export function ProjectsView({
         <h1>Proyectos y aficiones</h1>
       </header>
 
-      <Harmony state={state} today={today} onTarget={onTarget} />
+      <Harmony state={state} today={today} onTarget={onTarget} onPreset={onPreset} />
 
       <section className="section">
         <h2 className="section-title">Tus proyectos</h2>
@@ -60,7 +62,7 @@ export function ProjectsView({
           </div>
         )}
         {projects.length === 0 && (
-          <button className="empty-card" onClick={onAdd}>
+          <button className="empty-card" onClick={() => onAdd({ kind: 'proyecto' })}>
             <Icon name="proyectos" size={26} />
             <span>
               <strong>Ningún proyecto todavía</strong>
@@ -107,6 +109,7 @@ export function ProjectsView({
             </button>
           );
         })}
+        <AddBtn label="Añadir proyecto" onClick={() => onAdd({ kind: 'proyecto' })} show={projects.length > 0} />
         {projects.length > 0 && (
           <p className="explain">
             <Icon name="spark" size={16} /> El color cambia solo: si se acerca la fecha o lo aplazas mucho, se pone rojo. Si avanzas, vuelve a verde. Fácil.
@@ -122,6 +125,7 @@ export function ProjectsView({
             <HabitTile key={t.id} t={t} done={weekDone(t)} color={ASPIRATION_COLOR} onClick={() => onEdit(t)} />
           ))}
         </div>
+        <AddBtn label="Añadir reto" onClick={() => onAdd({ kind: 'repite', role: 'aspiracion' })} />
       </section>
 
       <section className="section">
@@ -132,9 +136,10 @@ export function ProjectsView({
             <HabitTile key={t.id} t={t} done={weekDone(t)} color={BANAL_COLOR} onClick={() => onEdit(t)} />
           ))}
         </div>
+        <AddBtn label="Añadir banalidad" onClick={() => onAdd({ kind: 'repite', role: 'banalidad' })} />
       </section>
 
-      {(rocks.length > 0 || p.works) && (
+      {true && (
         <section className="section">
           <h2 className="section-title">Tus rocas</h2>
           <p className="muted small">Lo que no se mueve. Ahí no te pongo nada.</p>
@@ -163,9 +168,19 @@ export function ProjectsView({
               </button>
             ))}
           </div>
+          <AddBtn label="Añadir roca" onClick={() => onAdd({ kind: 'repite', role: 'obligacion' })} />
         </section>
       )}
     </div>
+  );
+}
+
+function AddBtn({ label, onClick, show = true }: { label: string; onClick: () => void; show?: boolean }) {
+  if (!show) return null;
+  return (
+    <button className="section-add" onClick={onClick}>
+      <Icon name="plus" size={18} /> {label}
+    </button>
   );
 }
 

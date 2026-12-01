@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { AppState, Task } from '../types';
 import { catById, taskColor, type Step } from '../types';
-import { projectStatus, stepsPlan, uid, type ConflictFix, type TaskPatch } from '../lib/scheduler';
+import { DEFAULT_PER_WEEK, projectStatus, stepsPlan, uid, type ConflictFix, type TaskPatch } from '../lib/scheduler';
 import { ConflictBox } from './ConflictBox';
 import { fmtDuration, fmtRelative, fmtShort, minToHm } from '../lib/time';
 import { daysFrom, DurationPicker, PossibleDays, Sheet } from './ui';
@@ -115,8 +115,8 @@ export function ProjectSheet({
             <span>sesiones hechas</span>
           </div>
           <div>
-            <strong>{task.deadline ? fmtShort(task.deadline) : '—'}</strong>
-            <span>fecha límite</span>
+            <strong>{task.deadline ? fmtShort(task.deadline) : 'Sin fecha'}</strong>
+            <span>{task.deadline ? 'fecha límite' : `${task.perWeek ?? DEFAULT_PER_WEEK} sesiones/semana`}</span>
           </div>
         </div>
         {st.expected != null && st.expected >= 0.05 && st.pct < 1 && (
@@ -182,6 +182,26 @@ export function ProjectSheet({
               <span>Sesiones de</span>
               <DurationPicker value={task.sessionMinutes} onChange={(m) => onPatch(task.id, { sessionMinutes: m })} options={[30, 45, 60, 90, 120, 180]} />
             </div>
+          )}
+          {!task.deadline && (
+            <div className="field">
+              <span>Ritmo (sin fecha límite)</span>
+              <div className="chips">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} className={`chip ${(task.perWeek ?? DEFAULT_PER_WEEK) === n ? 'on' : ''}`} onClick={() => onPatch(task.id, { perWeek: n })}>
+                    {n}/semana
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {task.startDate && task.startDate > today && (
+            <p className="muted small">
+              Empieza el {fmtShort(task.startDate)}.{' '}
+              <button className="link" onClick={() => onPatch(task.id, { startDate: null })}>
+                Empezar ya
+              </button>
+            </p>
           )}
           <div className="field">
             <span>¿Qué días puede caer?</span>

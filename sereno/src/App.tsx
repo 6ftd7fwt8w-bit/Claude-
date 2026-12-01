@@ -8,6 +8,9 @@ import {
   setSessionNote,
   setDayOverride,
   setAreaTarget,
+  setAreaTargets,
+  autoMove,
+  skipSession,
   fixConflict,
   type Interval,
   archiveTask,
@@ -44,7 +47,8 @@ import {
 } from './native';
 import { recurringToTask } from './components/Onboarding';
 import { ProfileQuiz } from './components/ProfileQuiz';
-import { SimpleAdd } from './components/SimpleAdd';
+import { SimpleAdd, type Role } from './components/SimpleAdd';
+type AddPresetKind = { kind: 'una' | 'repite' | 'proyecto'; role?: Role };
 import type { YouSub } from './components/YouView';
 import { ProjectsView } from './components/ProjectsView';
 import { Welcome } from './components/Welcome';
@@ -97,7 +101,7 @@ export default function App() {
   const [gapAt, setGapAt] = useState<{ date: string; gap: Interval } | null>(null);
   const [blockAt, setBlockAt] = useState<{ date: string; block: Block; minute: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [capture, setCapture] = useState<{ text?: string; date?: string }>({});
+  const [capture, setCapture] = useState<{ text?: string; date?: string; preset?: AddPresetKind }>({});
   const [quiz, setQuiz] = useState(false);
   const [spent, setSpent] = useState<{ s: Session; mode: SpentMode } | null>(null);
   const [sub, setSub] = useState<YouSub | null>(null);
@@ -412,8 +416,12 @@ export default function App() {
               setEditing(t);
               setModal('add');
             }}
-            onAdd={() => openAction('add')}
+            onAdd={(preset) => {
+              setCapture({ preset });
+              setModal('capture');
+            }}
             onTarget={(area, t) => say(act((st, ctx) => setAreaTarget(st, area, t, ctx)))}
+            onPreset={(targets, preset) => say(act((st, ctx) => setAreaTargets(st, targets, preset, ctx)))}
           />
         )}
         {tab === 'bonsai' && <BonsaiView state={state} today={today} onBuy={(id) => say(act((st) => buy(st, id)))} onBreathe={() => setModal('breathe')} />}
@@ -493,8 +501,9 @@ export default function App() {
 
       {modal === 'capture' && (
         <SimpleAdd
-          key={capture.text ?? capture.date ?? 'nuevo'}
+          key={capture.text ?? capture.date ?? JSON.stringify(capture.preset ?? 'nuevo')}
           state={state}
+          preset={capture.preset}
           initialText={capture.text}
           defaultDate={capture.date}
           onClose={() => setModal(null)}
@@ -666,6 +675,16 @@ export default function App() {
             const id = moving.id;
             setMoving(undefined);
             say(act((st, ctx) => moveSession(st, id, date, start, ctx)));
+          }}
+          onAuto={() => {
+            const id = moving.id;
+            setMoving(undefined);
+            say(act((st, ctx) => autoMove(st, id, ctx)));
+          }}
+          onSkip={() => {
+            const id = moving.id;
+            setMoving(undefined);
+            say(act((st, ctx) => skipSession(st, id, ctx)));
           }}
         />
       )}

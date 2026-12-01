@@ -158,7 +158,7 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
         </div>
         <p className="muted small">Lo que has hecho de verdad. La barra se llena hasta el objetivo (o el límite) que pusiste en Proyectos.</p>
         <div className="balance">
-          {AREA_IDS.filter((id) => done[id] > 0 || state.areaTargets?.[id]).map((id) => {
+          {AREA_IDS.filter((id) => id !== 'trabajo' || done[id] > 0).map((id) => {
             const a = AREAS[id];
             const t = state.areaTargets?.[id];
             const goal = t ? t.hours * 60 * scale : 0;
@@ -179,7 +179,7 @@ export function BonsaiView({ state, today, onBuy, onBreathe }: { state: AppState
               </div>
             );
           })}
-          {AREA_IDS.every((id) => !done[id] && !state.areaTargets?.[id]) && <p className="muted small">Aún sin datos {scope === 'mes' ? 'este mes' : 'este año'}.</p>}
+          {AREA_IDS.every((id) => !done[id]) && <p className="muted small">Aún no has completado nada {scope === 'mes' ? 'este mes' : 'este año'}: las barras se irán llenando.</p>}
         </div>
         {scope === 'año' && (
           <div className="year-bars" aria-label="Horas hechas cada mes">

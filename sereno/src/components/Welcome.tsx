@@ -108,7 +108,11 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
   const [duties, setDuties] = useState<Duty[]>([]);
   const [custom, setCustom] = useState('');
   const [retos, setRetos] = useState<Reto[]>([]);
-  const [banal, setBanal] = useState<string[]>([]);
+  const [banal, setBanalRaw] = useState<Banal[]>([]);
+  const [openBanal, setOpenBanal] = useState<string | null>(null);
+  const banalTitles = banal.map((b) => b.title);
+  const addBanal = (title: string) => setBanalRaw((x) => (x.some((y) => y.title === title) ? x : [...x, newBanal(title)]));
+  const setBanal = (title: string, patch: Partial<Banal>) => setBanalRaw((x) => x.map((y) => (y.title === title ? { ...y, ...patch } : y)));
   const [finalView, setFinalView] = useState<'semana' | 'dia'>('semana');
   useEffect(() => {
     if (finalView !== 'dia') return;
@@ -132,7 +136,7 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
     () => [
       ...dutyTasks(duties),
       ...retos.map(retoToTask),
-      ...banal.map((b) => ({ title: b, category: 'aficiones' as CategoryId, kind: 'habito' as const, totalMinutes: 60, timesPerWeek: 1, role: 'banalidad' as const })),
+      ...banal.map(banalToTask),
     ],
     [duties, retos, banal],
   );
@@ -315,34 +319,51 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
               </span>
             </div>
             <div className="chips banal-chips">
-              {BANAL_EXAMPLES.filter((b) => !banal.includes(b)).map((b) => (
-                <button key={b} className="chip example" onClick={() => setBanal((x) => [...x, b])}>
+              {BANAL_EXAMPLES.filter((b) => !banalTitles.includes(b)).map((b) => (
+                <button key={b} className="chip example" onClick={() => addBanal(b)}>
                   + {b}
                 </button>
               ))}
             </div>
-            <BanalInput onAdd={(b) => setBanal((x) => (x.includes(b) ? x : [...x, b]))} />
+            <BanalInput onAdd={addBanal} />
             {banal.length > 0 && (
               <div className="ready-list">
                 {banal.map((b) => (
-                  <span key={b} className="added-item">
-                    <span className="added-check">
-                      <Icon name="check" size={14} />
+                  <div key={b.title} className={`banal-item ${openBanal === b.title ? 'open' : ''}`}>
+                    <span className="added-item">
+                      <span className="added-check">
+                        <Icon name="check" size={14} />
+                      </span>
+                      <CatIcon cat="aficiones" title={b.title} size={34} color="#9C6ADE" />
+                      <button className="grow added-edit" onClick={() => setOpenBanal(openBanal === b.title ? null : b.title)}>
+                        <strong>{b.title}</strong>
+                        <small>
+                          {describeBanal(b)} · <u>{openBanal === b.title ? 'listo' : 'cuándo'}</u>
+                        </small>
+                      </button>
+                      <button className="icon-btn" aria-label={`Quitar ${b.title}`} onClick={() => setBanalRaw((x) => x.filter((y) => y.title !== b.title))}>
+                        ✕
+                      </button>
                     </span>
-                    <CatIcon cat="aficiones" title={b} size={34} color="#9C6ADE" />
-                    <input
-                      className="grow added-input"
-                      aria-label="Cambiar nombre"
-                      defaultValue={b}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v && v !== b) setBanal((x) => x.map((y) => (y === b ? v : y)));
-                      }}
-                    />
-                    <button className="icon-btn" aria-label={`Quitar ${b}`} onClick={() => setBanal((x) => x.filter((y) => y !== b))}>
-                      ✕
-                    </button>
-                  </span>
+                    {openBanal === b.title && (
+                      <div className="banal-prefs">
+                        <p className="reto-q">¿Cuántas veces?</p>
+                        <div className="chips">
+                          {[1, 2, 3, 4].map((n) => (
+                            <button key={n} className={`chip ${b.times === n ? 'on' : ''}`} onClick={() => setBanal(b.title, { times: n })}>
+                              {n}× semana
+                            </button>
+                          ))}
+                        </div>
+                        <p className="reto-q">¿Cuánto rato?</p>
+                        <DurationSelect value={b.minutes} onChange={(minutes) => setBanal(b.title, { minutes })} label="Cada vez" />
+                        <p className="reto-q">¿Qué días puede caer?</p>
+                        <PossibleDays value={b.days} onChange={(days) => setBanal(b.title, { days })} />
+                        <p className="reto-q">¿Cuándo prefieres?</p>
+                        <PrefPicker pref={b.pref} from={b.from} to={b.to} onChange={(v) => setBanal(b.title, v)} />
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -408,6 +429,43 @@ export function Welcome({ onDone }: { onDone: (state: AppState) => void }) {
       </div>
     </div>
   );
+}
+
+interface Banal {
+  title: string;
+  times: number;
+  minutes: number;
+  days: number[];
+  pref: Pref;
+  from: number;
+  to: number;
+}
+const newBanal = (title: string): Banal => ({
+  title,
+  times: 1,
+  minutes: 60,
+  days: /finde|fin de semana|s[aá]bado|domingo/i.test(title) ? [6, 0] : [],
+  pref: 'tarde',
+  from: 21 * 60 + 30,
+  to: 23 * 60,
+});
+function describeBanal(b: Banal): string {
+  const days = b.days.length && b.days.length < 7 ? ` · puede caer ${daysLabel(b.days)}` : '';
+  const when = b.pref === 'manana' ? ' · mañanas' : b.pref === 'tarde' ? ' · tardes' : '';
+  return `${b.times}× semana · ${fmtDuration(b.minutes)}${days}${when}`;
+}
+export function banalToTask(b: Banal): NewTaskInput {
+  const days = b.days.length && b.days.length < 7 ? b.days : undefined;
+  return {
+    title: b.title,
+    category: 'aficiones',
+    kind: 'habito',
+    totalMinutes: b.minutes,
+    timesPerWeek: days ? Math.min(b.times, days.length) : b.times,
+    days,
+    role: 'banalidad',
+    ...prefToTask(b.pref, b.from, b.to),
+  };
 }
 
 function BanalInput({ onAdd }: { onAdd: (t: string) => void }) {

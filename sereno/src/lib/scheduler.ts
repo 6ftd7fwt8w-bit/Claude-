@@ -272,8 +272,8 @@ const WEEKEND = [0, 6];
 /** ¿puede ir esta tarea este día? (entre semana / fin de semana / proyectos en finde) */
 export function dayAllowed(p: Profile, task: Task, date: string): boolean {
   const weekend = WEEKEND.includes(weekday(date));
-  // proyectos con días concretos (L, X, V…): solo esos días
-  if (task.kind === 'flexible' && task.days?.length) return task.days.includes(weekday(date));
+  // días marcados (L, X, V…): solo esos días, sea proyecto o algo que se repite
+  if (task.days?.length) return task.days.includes(weekday(date));
   if (task.dayType === 'weekdays') return !weekend;
   if (task.dayType === 'weekends') return weekend;
   const focus = task.kind === 'flexible' && (task.category === 'proyectos' || task.category === 'trabajo');
@@ -402,10 +402,15 @@ export function doneMinutes(state: AppState, taskId: string): number {
 }
 
 function flexibleWindow(task: Task, from: string): string[] {
-  let last = addDays(from, NO_DEADLINE_HORIZON);
+  if (task.startDate && task.startDate > from) from = task.startDate;
+  let last = addDays(from, task.isProject ? ROLLING_WEEKS * 7 - 1 : NO_DEADLINE_HORIZON);
   if (task.deadline) last = task.deadline >= from ? task.deadline : from;
   return rangeDays(from, last);
 }
+
+/** proyectos sin fecha: se planifican las próximas semanas a su ritmo; el resto, más adelante (no es un problema) */
+export const ROLLING_WEEKS = 4;
+export const DEFAULT_PER_WEEK = 3;
 
 /** Planifica los minutos que le falten a una tarea flexible a partir de `from`. */
 export function replanMissing(state: AppState, taskId: string, from: string, ctx: Ctx): AppState {
@@ -421,7 +426,35 @@ export function replanMissing(state: AppState, taskId: string, from: string, ctx
     delete unplaced[taskId];
     return { ...state, unplaced };
   }
-  const res = placeChunks(state, task, splitChunks(missing, task.sessionMinutes), flexibleWindow(task, from), ctx);
+  let chunks = splitChunks(missing, task.sessionMinutes);
+  const days = flexibleWindow(task, from);
+  if (!task.deadline && task.isProject) {
+    // a su ritmo: N sesiones por semana en las próximas semanas, contando las que ya hay
+    const pace = task.perWeek ?? DEFAULT_PER_WEEK;
+    const already = state.sessions.filter((x) => x.taskId === taskId && x.status === 'planned' && x.date >= days[0] && x.date <= days[days.length - 1]).length;
+    chunks = chunks.slice(0, Math.max(0, pace * ROLLING_WEEKS - already));
+    if (!chunks.length) {
+      delete unplaced[taskId];
+      return { ...state, unplaced };
+    }
+    // repartidas: como mucho una sesión al día y respetando el ritmo de cada semana
+    let s2 = state;
+    let short = 0;
+    for (let w = 0; w < ROLLING_WEEKS && chunks.length; w++) {
+      const wd = days.slice(w * 7, w * 7 + 7);
+      if (!wd.length) break;
+      const inWeek = s2.sessions.filter((x) => x.taskId === taskId && x.status === 'planned' && wd.includes(x.date)).length;
+      const take = chunks.splice(0, Math.max(0, pace - inWeek));
+      if (!take.length) continue;
+      const r = placeChunks(s2, task, take, wd, ctx, 1);
+      s2 = { ...s2, sessions: r.sessions };
+      short += r.unplaced;
+    }
+    if (short > 0) unplaced[taskId] = short;
+    else delete unplaced[taskId];
+    return { ...s2, unplaced };
+  }
+  const res = placeChunks(state, task, chunks, days, ctx);
   if (res.unplaced > 0) unplaced[taskId] = res.unplaced;
   else delete unplaced[taskId];
   return { ...state, sessions: res.sessions, unplaced };
@@ -438,7 +471,9 @@ export function ensureHabits(state: AppState, ctx: Ctx): AppState {
     }
     for (const ws of [ws0, addDays(ws0, 7)]) {
       const we = addDays(ws, 6);
-      const mine = s.sessions.filter((x) => x.taskId === habit.id && x.date >= ws && x.date <= we);
+      const mine = [...s.sessions, ...(s.skipped ?? []).map((k) => ({ ...k, id: '', start: 0, duration: 0, status: 'done' as const }))].filter(
+        (x) => x.taskId === habit.id && x.date >= ws && x.date <= we,
+      );
       // días marcados: si hay tantas veces como días, son fijos; si hay menos, son los días en los que PUEDE caer
       const allowedDays = habit.days?.length ? habit.days : null;
       const target = allowedDays ? Math.min(allowedDays.length, habit.timesPerWeek ?? allowedDays.length) : (habit.timesPerWeek ?? 1);
@@ -474,6 +509,20 @@ function areaRoom(state: AppState, task: Task, date: string): number {
   return Math.max(0, Math.floor((lim.hours * 60 - used) / Math.max(5, task.totalMinutes)));
 }
 
+/** Cambia todos los objetivos de golpe (una preferencia) y recoloca lo recurrente. */
+export function setAreaTargets(state: AppState, targets: Partial<Record<LifeArea, AreaTarget>>, preset: string | undefined, ctx: Ctx): Result {
+  const areas = new Set([...Object.keys(state.areaTargets ?? {}), ...Object.keys(targets)]);
+  const ids = new Set(state.tasks.filter((t) => t.kind === 'habito' && areas.has(areaOf(t))).map((t) => t.id));
+  let s: AppState = {
+    ...state,
+    areaTargets: { ...(state.areaTargets?.trabajo ? { trabajo: state.areaTargets.trabajo } : {}), ...targets },
+    areaPreset: preset,
+    sessions: state.sessions.filter((x) => !(ids.has(x.taskId) && x.status === 'planned' && !x.pinned && x.date >= ctx.today)),
+  };
+  s = ensureHabits(s, ctx);
+  return { state: s, message: 'Listo: tus preferencias ya marcan cómo repartir tu tiempo libre.' };
+}
+
 /** Fija (o quita) el objetivo o límite de un área y recoloca lo recurrente de esa área. */
 export function setAreaTarget(state: AppState, area: LifeArea, target: AreaTarget | null, ctx: Ctx): Result {
   const areaTargets = { ...(state.areaTargets ?? {}) };
@@ -483,6 +532,7 @@ export function setAreaTarget(state: AppState, area: LifeArea, target: AreaTarge
   let s: AppState = {
     ...state,
     areaTargets,
+    areaPreset: undefined,
     sessions: state.sessions.filter((x) => !(ids.has(x.taskId) && x.status === 'planned' && !x.pinned && x.date >= ctx.today)),
   };
   s = ensureHabits(s, ctx);
@@ -502,7 +552,9 @@ function ensureMonthly(state: AppState, habit: Task, ctx: Ctx): AppState {
   const thisMonth = `${ctx.today.slice(0, 7)}-01`;
   for (const ms of [thisMonth, addDays(monthEnd(thisMonth), 1)]) {
     const me = monthEnd(ms);
-    const mine = s.sessions.filter((x) => x.taskId === habit.id && x.date >= ms && x.date <= me);
+    const mine = [...s.sessions, ...(s.skipped ?? []).map((k) => ({ ...k, id: '', start: 0, duration: 0, status: 'done' as const }))].filter(
+      (x) => x.taskId === habit.id && x.date >= ms && x.date <= me,
+    );
     const need = (habit.timesPerMonth ?? 1) - mine.length;
     if (need <= 0) continue;
     const days = rangeDays(ms < ctx.today ? ctx.today : ms, me).filter((d) => !mine.some((x) => x.date === d));
@@ -544,6 +596,8 @@ export interface NewTaskInput {
   notes?: string;
   steps?: Task['steps'];
   isProject?: boolean;
+  startDate?: string;
+  perWeek?: number;
   role?: Task['role'];
 }
 
@@ -579,6 +633,8 @@ export function addTask(state: AppState, input: NewTaskInput, ctx: Ctx): Result 
     steps: input.steps?.length ? input.steps : undefined,
     color: pickColor(state, input.category),
     isProject: input.kind === 'flexible' ? input.isProject : undefined,
+    startDate: input.kind === 'flexible' && input.startDate && input.startDate > ctx.today ? input.startDate : undefined,
+    perWeek: input.kind === 'flexible' ? input.perWeek : undefined,
     role: input.role,
     createdAt: ctx.today,
   };
@@ -729,6 +785,57 @@ export function postponeSession(state: AppState, id: string, ctx: Ctx): Result {
   return { state: s, message: `Sin culpa Lo he movido ${fmtTo(next.date, ctx.today)} a las ${minToHm(next.start)}.` };
 }
 
+/** «Descartar hoy»: no se ha hecho y no quiero moverlo. */
+export function skipSession(state: AppState, id: string, ctx: Ctx): Result {
+  const s0 = state.sessions.find((x) => x.id === id);
+  if (!s0) return { state };
+  const task = state.tasks.find((t) => t.id === s0.taskId);
+  let s: AppState = { ...state, sessions: state.sessions.filter((x) => x.id !== id) };
+  if (!task || task.kind === 'evento') return { state: s, message: 'Quitado del calendario.' };
+  if (task.kind === 'habito') {
+    s = { ...s, skipped: [...(s.skipped ?? []).filter((k) => k.date >= addDays(ctx.today, -60)), { taskId: task.id, date: s0.date }] };
+    return { state: s, message: `Descartado por hoy. «${task.title}» vuelve en su próximo día, sin recolocarlo.` };
+  }
+  // proyecto: lo de hoy no se recoloca hoy; lo que falte se reparte en las próximas sesiones
+  s = { ...s, tasks: s.tasks.map((t) => (t.id === task.id ? { ...t, postponed: (t.postponed ?? 0) + 1 } : t)) };
+  s = replanMissing(s, task.id, addDays(s0.date < ctx.today ? ctx.today : s0.date, 1), ctx);
+  return { state: s, message: `Descartado por hoy. Lo que falta de «${task.title}» lo repartiré en las próximas sesiones.` };
+}
+
+/** «Muévelo tú»: lo coloco donde mejor cuadre (si puede ser, hoy más tarde; si no, los próximos días). */
+export function autoMove(state: AppState, id: string, ctx: Ctx): Result {
+  const s0 = state.sessions.find((x) => x.id === id);
+  const p = state.profile;
+  if (!s0 || !p) return { state };
+  const task = state.tasks.find((t) => t.id === s0.taskId);
+  if (!task) return { state };
+  const from = s0.date < ctx.today ? ctx.today : s0.date;
+  const others = state.sessions.filter((x) => x.id !== id);
+  const days = rangeDays(from, addDays(from, 13)).filter((d) => dayAllowed(p, task, d));
+  if (task.kind === 'evento' || task.role === 'obligacion' || task.kind === 'habito') {
+    // hábitos y rocas: al siguiente hueco libre en un día permitido que no tenga ya otra vez esa tarea
+    for (const d of days) {
+      if (d !== s0.date && others.some((x) => x.taskId === task.id && x.date === d)) continue;
+      const nb = d === s0.date ? Math.max(notBeforeFor(d, ctx), s0.start + 15) : notBeforeFor(d, ctx);
+      const start = findSlot(p, d, others, s0.duration, nb, false, TIME_RANGES[task.timeOfDay ?? 'cualquiera']);
+      if (start == null) continue;
+      const moved = { ...s0, date: d, start, pinned: false };
+      if (task.kind === 'evento') {
+        return {
+          state: { ...state, sessions: [...others, moved], tasks: state.tasks.map((t) => (t.id === task.id ? { ...t, date: d, start } : t)) },
+          message: `Movido ${fmtTo(d, ctx.today)} a las ${minToHm(start)}.`,
+        };
+      }
+      return { state: { ...state, sessions: [...others, moved] }, message: `Movido ${fmtTo(d, ctx.today)} a las ${minToHm(start)}.` };
+    }
+    return { state, message: 'No encuentro un hueco libre en los próximos días. Prueba a moverlo a mano.' };
+  }
+  let s: AppState = { ...state, sessions: others };
+  s = replanMissing(s, task.id, from, ctx);
+  const next = s.sessions.filter((x) => x.taskId === task.id && x.status === 'planned' && !state.sessions.some((o) => o.id === x.id)).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0];
+  return { state: s, message: next ? `Movido ${fmtTo(next.date, ctx.today)} a las ${minToHm(next.start)}.` : 'Lo he devuelto a la bolsa: lo colocaré en cuanto haya hueco.' };
+}
+
 /** Si la energía del día baja, quitamos peso moviendo lo que tenga margen. */
 export function lightenDay(state: AppState, date: string, ctx: Ctx): { state: AppState; moved: number } {
   let s = state;
@@ -751,19 +858,51 @@ export function lightenDay(state: AppState, date: string, ctx: Ctx): { state: Ap
 
 export function setEnergy(state: AppState, date: string, value: number, ctx: Ctx): Result {
   let s: AppState = { ...state, energy: { ...state.energy, [date]: value } };
-  const { state: s2, moved } = lightenDay(s, date, ctx);
+  const { state: s2, moved: lightened } = lightenDay(s, date, ctx);
   s = s2;
-  let message: string;
+  let moved = lightened;
+  // con poca batería, fuera lo que cansa (proyectos, deporte…) que quede hoy; con mucha, adelanto cosas
+  const demanding = (t?: Task) => !!t && t.role !== 'obligacion' && t.role !== 'banalidad' && t.kind !== 'evento' && (t.category === 'proyectos' || t.category === 'trabajo' || SPORTY.test(t.title) || t.category === 'gestiones');
+  const later = (x: Session) => x.date === date && x.status === 'planned' && !x.pinned && !x.fixed && (date !== ctx.today || x.start >= ctx.now);
   if (value <= 40) {
-    message = moved
-      ? `Gracias por escucharte He aligerado tu día: ${moved} ${moved === 1 ? 'cosa pasa' : 'cosas pasan'} a otros días.`
-      : 'Gracias por escucharte Hoy, lo justo y con calma.';
-  } else if (value >= 80) {
-    message = '¡Qué buena energía! Si te sobra un rato, puedes adelantar algo';
-  } else {
-    message = moved ? `He reajustado tu día (${moved} movidas).` : 'Perfecto, tu día está equilibrado';
+    const keep = value <= 20 ? 0 : 60;
+    let kept = 0;
+    for (const x of sessionsOn(s.sessions, date).filter(later)) {
+      const t = s.tasks.find((y) => y.id === x.taskId);
+      if (!demanding(t)) continue;
+      if (kept + x.duration <= keep) {
+        kept += x.duration;
+        continue;
+      }
+      s = { ...s, sessions: s.sessions.filter((y) => y.id !== x.id) };
+      s = rehome(s, x, addDays(date, 1), ctx);
+      moved++;
+    }
+    return {
+      state: s,
+      message: moved ? `Gracias por escucharte. He aligerado tu día: ${moved} ${moved === 1 ? 'cosa pasa' : 'cosas pasan'} a otros días.` : 'Gracias por escucharte. Hoy ya no te quedaba nada pesado: lo justo y con calma.',
+    };
   }
-  return { state: s, message };
+  if (value >= 80 && date === ctx.today) {
+    const titles: string[] = [];
+    const budget = value >= 95 ? 150 : 90;
+    let used = 0;
+    for (let k = 0; k < 4 && used < budget; k++) {
+      const r = pullForward(s, ctx);
+      if (r.state === s) break;
+      const pulled = r.state.sessions.find((x) => x.date === ctx.today && !s.sessions.some((o) => o.id === x.id && o.date === ctx.today));
+      s = r.state;
+      if (pulled) {
+        used += pulled.duration;
+        titles.push(s.tasks.find((t) => t.id === pulled.taskId)?.title ?? '');
+      }
+    }
+    return {
+      state: s,
+      message: titles.length ? `¡Con esa energía! He adelantado a hoy: ${titles.join(', ')}.` : '¡Qué buena energía! Hoy no tengo nada que quepa adelantar. Disfruta.',
+    };
+  }
+  return { state: s, message: moved ? `He reajustado tu día (${moved} ${moved === 1 ? 'movida' : 'movidas'}).` : 'Perfecto, tu día está equilibrado.' };
 }
 
 /** "Tengo un hueco": trae a hoy la siguiente sesión flexible más urgente. */
@@ -773,7 +912,7 @@ export function pullForward(state: AppState, ctx: Ctx): Result {
   const future = state.sessions
     .filter((x) => x.status === 'planned' && !x.fixed && !x.pinned && x.date > ctx.today)
     .map((x) => ({ x, task: state.tasks.find((t) => t.id === x.taskId) }))
-    .filter(({ task }) => task?.kind === 'flexible')
+    .filter(({ task }) => task?.kind === 'flexible' && dayAllowed(p, task, ctx.today))
     .sort(
       (a, b) =>
         (a.task?.deadline ?? '9999').localeCompare(b.task?.deadline ?? '9999') ||
@@ -842,6 +981,8 @@ export function rollover(state: AppState, ctx: Ctx): { state: AppState; moved: n
     (id) => s.tasks.find((t) => t.id === id)?.kind === 'flexible',
   );
   for (const id of sortByUrgency(s, flexIds)) s = replanMissing(s, id, ctx.today, ctx);
+  // proyectos sin fecha: se va ampliando su ventana de semanas
+  for (const t of s.tasks.filter((x) => x.kind === 'flexible' && !x.archived && !x.deadline && x.isProject)) s = replanMissing(s, t.id, ctx.today, ctx);
   s = ensureHabits(s, ctx);
   const moved = overdue.filter((x) => flexIds.includes(x.taskId)).length;
   return { state: s, moved };
@@ -918,6 +1059,9 @@ export interface TaskPatch {
   steps?: Task['steps'];
   color?: string;
   icon?: string;
+  /** null = empieza ya */
+  startDate?: string | null;
+  perWeek?: number;
 }
 
 /** Editar una tarea. Si cambia algo de planificación, se recoloca lo pendiente. */
@@ -943,6 +1087,8 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
     fixedStart: patch.fixedStart === null ? undefined : (patch.fixedStart ?? old.fixedStart),
     after: patch.after === null ? undefined : (patch.after ?? old.after),
     before: patch.before === null ? undefined : (patch.before ?? old.before),
+    startDate: patch.startDate === null ? undefined : (patch.startDate ?? old.startDate),
+    perWeek: patch.perWeek ?? old.perWeek,
     allowWeekend: patch.allowWeekend ?? old.allowWeekend,
     dayType: patch.dayType ? (patch.dayType === 'any' ? undefined : patch.dayType) : old.dayType,
     notes: patch.notes !== undefined ? patch.notes.trim() || undefined : old.notes,
@@ -977,7 +1123,7 @@ export function editTask(state: AppState, taskId: string, patch: TaskPatch, ctx:
 
   if (
     task.kind === 'flexible' &&
-    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('before') || changed('timeOfDay') || changed('dayType') || changed('allowWeekend') || JSON.stringify(task.days) !== JSON.stringify(old.days))
+    (changed('totalMinutes') || changed('sessionMinutes') || changed('deadline') || changed('fixedStart') || changed('after') || changed('before') || changed('timeOfDay') || changed('dayType') || changed('allowWeekend') || changed('startDate') || changed('perWeek') || JSON.stringify(task.days) !== JSON.stringify(old.days))
   ) {
     s = {
       ...s,
@@ -1203,7 +1349,9 @@ export function projectStatus(state: AppState, taskId: string, today: string): P
     phrase = 'Todo gran proyecto empieza con una primera sesión. La tuya ya tiene hueco.';
   } else if (left > 0) {
     mood = 'risk';
-    phrase = 'Así no llega a tiempo. ¿Ampliamos la fecha o reducimos horas? Sin presión, lo ajustamos.';
+    phrase = task.deadline
+      ? 'Así no llega a tiempo. ¿Ampliamos la fecha o reducimos horas? Sin presión, lo ajustamos.'
+      : 'Me está costando hacerle hueco a este ritmo. Mira las opciones de abajo y lo ajustamos.';
   } else if (expected == null) {
     mood = 'free';
     phrase = pct < 0.25 ? 'Arrancando: ya has plantado la semilla' : pct < 0.5 ? 'Echando raíces. La constancia hace el resto.' : pct < 0.75 ? 'Creciendo fuerte. Ya has pasado la mitad ' : '¡Ya casi lo tienes! El último empujón.';
@@ -1402,7 +1550,7 @@ export function setDayOverride(state: AppState, date: string, patch: DayOverride
 
 // ---------------------------------------------------------------- conflictos: no cabe antes de la fecha
 
-export type ConflictFix = 'finde' | 'ampliar' | 'cortas' | 'reducir';
+export type ConflictFix = 'finde' | 'ampliar' | 'cortas' | 'reducir' | 'ritmo' | 'despues';
 
 export interface Conflict {
   missing: number;
@@ -1419,9 +1567,13 @@ export function conflictOf(state: AppState, taskId: string): Conflict | null {
   const weekendBlocked =
     t.dayType === 'weekdays' || ((p.weekendFocus === 'no' || p.weekendFocus === 'franja') && !t.allowWeekend && (t.category === 'proyectos' || t.category === 'trabajo'));
   if (weekendBlocked) options.push({ id: 'finde', label: '▦ Usar también el fin de semana' });
+  if (t.sessionMinutes > 60) options.push({ id: 'cortas', label: `Me está costando acoplar sesiones de ${fmtDuration(t.sessionMinutes)}. ¿Las hacemos de 1 h?` });
+  else if (t.sessionMinutes > 30) options.push({ id: 'cortas', label: 'Sesiones más cortas (30 min) para aprovechar huecos' });
   if (t.deadline) options.push({ id: 'ampliar', label: '◷ Ampliar la fecha una semana' });
-  if (t.sessionMinutes > 30) options.push({ id: 'cortas', label: 'Sesiones más cortas (30 min) para aprovechar huecos' });
-  options.push({ id: 'reducir', label: ` Dejarlo en lo que cabe (${fmtDuration(Math.max(15, t.totalMinutes - missing))})` });
+  if (!t.deadline) {
+    if ((t.perWeek ?? DEFAULT_PER_WEEK) > 1) options.push({ id: 'ritmo', label: 'Ir más suave: una sesión menos por semana' });
+    options.push({ id: 'despues', label: 'Empezar el mes que viene' });
+  } else options.push({ id: 'reducir', label: ` Dejarlo en lo que cabe (${fmtDuration(Math.max(15, t.totalMinutes - missing))})` });
   return { missing, options };
 }
 
@@ -1434,8 +1586,12 @@ export function fixConflict(state: AppState, taskId: string, fix: ConflictFix, c
       : fix === 'ampliar'
         ? { deadline: addDays(t.deadline ?? ctx.today, 7) }
         : fix === 'cortas'
-          ? { sessionMinutes: 30 }
-          : { totalMinutes: Math.max(15, t.totalMinutes - (state.unplaced[taskId] ?? 0)) };
+          ? { sessionMinutes: t.sessionMinutes > 60 ? 60 : 30 }
+          : fix === 'ritmo'
+            ? { perWeek: Math.max(1, (t.perWeek ?? DEFAULT_PER_WEEK) - 1) }
+            : fix === 'despues'
+              ? { startDate: addDays(monthEnd(ctx.today), 1) }
+              : { totalMinutes: Math.max(15, t.totalMinutes - (state.unplaced[taskId] ?? 0)) };
   const r = editTask(state, taskId, patch, ctx);
   const still = r.state.unplaced[taskId] ?? 0;
   return {

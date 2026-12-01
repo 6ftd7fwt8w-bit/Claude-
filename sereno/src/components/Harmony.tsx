@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from 'react';
 import type { AppState, AreaTarget, LifeArea } from '../types';
-import { AREAS, AREA_IDS, areaMinutes, monthRange, targetStatus } from '../lib/areas';
+import { AREAS, FREE_AREAS, PRESETS, areaMinutes, freeLeftThisMonth, monthFreeMinutes, monthRange, targetStatus, targetsFromPct } from '../lib/areas';
 import { fmtDuration } from '../lib/time';
 import { Icon, type IconName } from './Icons';
-import { DurationSelect, Sheet } from './ui';
+import { Sheet } from './ui';
 
 /** Donut de cómo se reparte el mes entre las áreas de la vida */
 function Donut({ data, total }: { data: { id: LifeArea; min: number }[]; total: number }) {
@@ -37,30 +37,63 @@ function Donut({ data, total }: { data: { id: LifeArea; min: number }[]; total: 
         {Math.round(total / 60)} h
       </text>
       <text x="60" y="74" textAnchor="middle" className="hd-sub">
-        este mes
+        libres usadas
       </text>
     </svg>
   );
 }
 
 /**
- * Tu armonía de vida: a qué dedicas el mes, tus prioridades y tus objetivos o límites
- * (p. ej. «banalidades, como mucho 10 h al mes»).
+ * Tu armonía de vida: a qué dedicas el mes, tus prioridades y cómo quieres repartir tu
+ * tiempo libre (en %), con preferencias de un toque.
  */
-export function Harmony({ state, today, onTarget }: { state: AppState; today: string; onTarget: (area: LifeArea, t: AreaTarget | null) => void }) {
+export function Harmony({
+  state,
+  today,
+  onTarget,
+  onPreset,
+}: {
+  state: AppState;
+  today: string;
+  onTarget: (area: LifeArea, t: AreaTarget | null) => void;
+  onPreset: (targets: Partial<Record<LifeArea, AreaTarget>>, preset: string) => void;
+}) {
   const [editing, setEditing] = useState<LifeArea | null>(null);
-  const [from, to] = monthRange(today.slice(0, 7));
+  const month = today.slice(0, 7);
+  const [from, to] = monthRange(month);
   const plan = areaMinutes(state, from, to, 'plan', today);
-  const data = AREA_IDS.map((id) => ({ id, min: plan[id] })).filter((d) => d.min > 0 || state.areaTargets?.[d.id]);
+  const free = monthFreeMinutes(state, month);
+  const left = freeLeftThisMonth(state, today);
+  // las prioridades, en tu tiempo libre (el trabajo va aparte)
+  const data = FREE_AREAS.map((id) => ({ id, min: plan[id] })).filter((d) => d.min > 0);
   const total = data.reduce((a, d) => a + d.min, 0);
   const ranked = [...data].sort((a, b) => b.min - a.min);
-  const max = Math.max(1, ...data.map((d) => Math.max(d.min, (state.areaTargets?.[d.id]?.hours ?? 0) * 60)));
-  const shown = AREA_IDS.filter((id) => plan[id] > 0 || state.areaTargets?.[id] || id !== 'trabajo');
+  const pctOf = (id: LifeArea) => state.areaTargets?.[id]?.pct ?? (state.areaTargets?.[id] && free ? Math.round(((state.areaTargets[id]!.hours * 60) / free) * 100) : 0);
 
   return (
     <section className="card harmony">
       <p className="h3">Tu armonía de vida</p>
-      <p className="muted small">Lo que tienes este mes, por áreas. Toca una para ponerle un objetivo o un límite.</p>
+      <div className="free-hours">
+        <span>
+          <b>{Math.round(free / 60)} h</b>
+          <small>libres al mes</small>
+        </span>
+        <span>
+          <b>{Math.round(left / 60)} h</b>
+          <small>te quedan libres este mes</small>
+        </span>
+      </div>
+
+      <p className="add-q">¿Qué te apetece priorizar?</p>
+      <div className="presets">
+        {PRESETS.map((pr) => (
+          <button key={pr.id} className={`preset ${state.areaPreset === pr.id ? 'on' : ''}`} onClick={() => onPreset(targetsFromPct(pr.pct, free), pr.id)}>
+            <Icon name={pr.icon as IconName} size={18} />
+            {pr.label}
+          </button>
+        ))}
+      </div>
+
       <div className="harmony-top">
         <Donut data={ranked} total={total} />
         <ol className="harmony-rank">
@@ -75,35 +108,59 @@ export function Harmony({ state, today, onTarget }: { state: AppState; today: st
           {ranked.length === 0 && <li className="muted small">Aún no hay nada este mes.</li>}
         </ol>
       </div>
+
+      <p className="muted small">Tu tiempo libre, repartido. Ajusta el % con − y + (o toca un área para más opciones).</p>
       <div className="harmony-rows">
-        {shown.map((id) => {
+        {FREE_AREAS.map((id) => {
           const a = AREAS[id];
           const t = state.areaTargets?.[id];
           const st = targetStatus(plan[id], t);
           const goal = t ? t.hours * 60 : 0;
+          const max = Math.max(1, plan[id], goal);
+          const pct = pctOf(id);
+          const step = (d: number) => {
+            const v = Math.max(0, Math.min(80, pct + d));
+            if (!v) return onTarget(id, null);
+            onTarget(id, { kind: t?.kind ?? (id === 'banalidades' ? 'max' : 'min'), pct: v, hours: Math.max(1, Math.round(((v / 100) * free) / 60)) });
+          };
           return (
-            <button key={id} className={`harmony-row ${st?.over ? 'over' : ''}`} style={{ '--c': a.color } as CSSProperties} onClick={() => setEditing(id)}>
-              <span className="hrow-ico">
-                <Icon name={a.icon as IconName} size={16} />
-              </span>
-              <span className="grow">
-                <span className="hrow-top">
-                  <strong>{a.label}</strong>
-                  <small>
-                    {plan[id] ? fmtDuration(plan[id]) : '—'}
-                    {st ? ` · ${st.text}` : ''}
-                  </small>
+            <div key={id} className={`harmony-row ${st?.over ? 'over' : ''}`} style={{ '--c': a.color } as CSSProperties}>
+              <button className="hrow-main" onClick={() => setEditing(id)}>
+                <span className="hrow-ico">
+                  <Icon name={a.icon as IconName} size={16} />
                 </span>
-                <span className="hrow-bar">
-                  <span style={{ width: `${Math.min(100, (plan[id] / max) * 100)}%` }} />
-                  {goal > 0 && <i className={t!.kind} style={{ left: `${Math.min(100, (goal / max) * 100)}%` }} title={t!.kind === 'max' ? 'Límite' : 'Objetivo'} />}
+                <span className="grow">
+                  <span className="hrow-top">
+                    <strong>{a.label}</strong>
+                    <small>
+                      {plan[id] ? fmtDuration(plan[id]) : '0 h'}
+                      {t ? ` de ${t.hours} h${t.kind === 'max' ? ' (máx.)' : ''}` : ''}
+                    </small>
+                  </span>
+                  <span className="hrow-bar">
+                    <span style={{ width: `${Math.min(100, (plan[id] / max) * 100)}%` }} />
+                    {goal > 0 && <i className={t!.kind} style={{ left: `${Math.min(100, (goal / max) * 100)}%` }} />}
+                  </span>
                 </span>
+              </button>
+              <span className="pct-stepper">
+                <button aria-label={`Menos ${a.label}`} onClick={() => step(-5)}>
+                  −
+                </button>
+                <b>{pct ? `${pct} %` : '—'}</b>
+                <button aria-label={`Más ${a.label}`} onClick={() => step(5)}>
+                  +
+                </button>
               </span>
-              <span className="hrow-edit">{t ? (t.kind === 'max' ? '≤' : '≥') : '+'}</span>
-            </button>
+            </div>
           );
         })}
       </div>
+      {plan.trabajo > 0 && (
+        <p className="muted small work-note">
+          <Icon name="trabajo" size={14} /> Trabajo este mes: {fmtDuration(plan.trabajo)} (es una roca, no entra en el reparto).
+        </p>
+      )}
       <p className="harmony-legend muted small">
         <span>
           <i className="min" /> objetivo (al menos)
@@ -117,6 +174,7 @@ export function Harmony({ state, today, onTarget }: { state: AppState; today: st
           area={editing}
           current={state.areaTargets?.[editing]}
           planned={plan[editing]}
+          free={free}
           onClose={() => setEditing(null)}
           onSave={(t) => {
             onTarget(editing, t);
@@ -128,10 +186,11 @@ export function Harmony({ state, today, onTarget }: { state: AppState; today: st
   );
 }
 
-function TargetSheet({ area, current, planned, onSave, onClose }: { area: LifeArea; current?: AreaTarget; planned: number; onSave: (t: AreaTarget | null) => void; onClose: () => void }) {
+function TargetSheet({ area, current, planned, free, onSave, onClose }: { area: LifeArea; current?: AreaTarget; planned: number; free: number; onSave: (t: AreaTarget | null) => void; onClose: () => void }) {
   const a = AREAS[area];
-  const [kind, setKind] = useState<AreaTarget['kind']>(current?.kind ?? (area === 'banalidades' || area === 'trabajo' ? 'max' : 'min'));
-  const [hours, setHours] = useState(current?.hours ?? Math.max(1, Math.round(planned / 60) || 10));
+  const [kind, setKind] = useState<AreaTarget['kind']>(current?.kind ?? (area === 'banalidades' ? 'max' : 'min'));
+  const [pct, setPct] = useState(current?.pct ?? (current && free ? Math.round(((current.hours * 60) / free) * 100) : 15));
+  const hours = Math.max(1, Math.round(((pct / 100) * free) / 60));
   return (
     <Sheet title={a.label} onClose={onClose}>
       <p className="muted">
@@ -145,16 +204,24 @@ function TargetSheet({ area, current, planned, onSave, onClose }: { area: LifeAr
           Límite: como mucho
         </button>
       </div>
-      <div className="target-hours">
-        <DurationSelect value={hours * 60} onChange={(m) => setHours(Math.max(1, Math.round(m / 60)))} label="Horas al mes" maxHours={300} hoursOnly />
-        <span>al mes</span>
+      <div className="target-pct">
+        <button onClick={() => setPct((x) => Math.max(5, x - 5))} aria-label="Menos">
+          −
+        </button>
+        <span>
+          <b>{pct} %</b>
+          <small>de tu tiempo libre · {hours} h al mes</small>
+        </span>
+        <button onClick={() => setPct((x) => Math.min(80, x + 5))} aria-label="Más">
+          +
+        </button>
       </div>
       <p className="muted small">
         {kind === 'max'
           ? 'Lo recurrente de esta área no se planificará por encima de este límite. Tu bonsái te lo enseñará en rojo si te pasas.'
           : 'Te enseñaré cómo vas frente a este objetivo aquí y en tu bonsái.'}
       </p>
-      <button className="btn primary wide" onClick={() => onSave({ kind, hours })}>
+      <button className="btn primary wide" onClick={() => onSave({ kind, hours, pct })}>
         Guardar
       </button>
       {current && (

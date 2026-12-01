@@ -413,6 +413,25 @@ Cómo decide (ver `src/lib/scheduler.ts`):
 | ✅ | Bonsái: barras por área que se llenan hasta tu objetivo o límite (en rojo si te pasas), por mes o por año, con los meses pasados |
 | ✅ | Ajustes reordenados en grupos: Tú, Tu horario, Ayudas, Aspecto, Tu otro calendario, Tus datos |
 
+## 24. Novedades v24: mover a tu manera, proyectos sin fecha y armonía por preferencias
+
+| | Funcionalidad |
+|---|---|
+| ✅ | Mover una tarea: **Muévelo tú** (la coloco donde mejor cuadre: hoy más tarde o los próximos días), **Elijo yo el día y la hora** o **Descartar hoy** (no lo hice y no quiero moverlo; los hábitos vuelven en su próximo día) |
+| ✅ | Los pasos de un proyecto marcados como hechos se quedan en la lista, tachados |
+| ✅ | En Proyectos, botón de añadir en cada sección (proyecto, reto, banalidad, roca) y ya sabe qué es |
+| ✅ | Al añadir algo que se repite: «¿Qué es para ti?» Un reto / Una banalidad / Una obligación (lo detecto si escribes «serie», «Play», «llevar al cole»…) |
+| ✅ | Proyectos sin fecha límite: se planifican a su ritmo (sesiones por semana, por defecto 3) en las próximas semanas; ya no salen «no cabe» ni «acorta horas». Varios proyectos sin fecha comparten el tiempo |
+| ✅ | «¿Cuándo empiezas?» (ya, la semana que viene, el mes que viene) y «¿A qué ritmo?» al crear un proyecto; se cambian también en su ficha |
+| ✅ | Si de verdad cuesta encajarlo: «Me está costando acoplar sesiones de 2 h. ¿Las hacemos de 1 h?», ir más suave o empezar el mes que viene |
+| ✅ | La fecha límite se ve en la ficha del proyecto (o «Sin fecha» y su ritmo) |
+| ✅ | Arreglado: lo que tiene días marcados (p. ej. la cinta de L a V) ya no cae en fin de semana al aplazarlo o recolocarlo |
+| ✅ | La batería manda: con poca energía saco de hoy lo pesado (proyectos, deporte, gestiones); con mucha, adelanto cosas a hoy. Te digo qué he movido |
+| ✅ | Banalidades con preferencias en la encuesta: cuántas veces, cuánto rato, qué días puede caer y mañanas/tardes/de … a … (por defecto, por la tarde) |
+| ✅ | Armonía de vida por **preferencias de un toque** (Equilibrio, Más vida social, Darle caña a mis proyectos, Cuidarme más, Disfrutar más) y **% de tu tiempo libre** con − y +. Muestra tus horas libres al mes y las que te quedan este mes |
+| ✅ | Bonsái: se ven siempre todas las áreas, aunque aún estén a cero |
+| ✅ | Calendario semanal: todas las teselas llevan su texto, también las cortas |
+
 ---
 
 ## Hoja de ruta técnica

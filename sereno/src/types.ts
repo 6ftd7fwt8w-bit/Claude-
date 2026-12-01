@@ -113,6 +113,10 @@ export interface Task {
   allowWeekend?: boolean;
   /** se muestra como proyecto (con su página) aunque sea corto; false = tarea suelta */
   isProject?: boolean;
+  /** proyecto que empieza más adelante: no se planifica antes de esta fecha */
+  startDate?: string;
+  /** proyectos sin fecha: sesiones por semana (ritmo) */
+  perWeek?: number;
   /** bloque creado automáticamente para cumplir un valor (p. ej. tiempo en familia) */
   valueBlock?: AreaId;
   /** de dónde viene: creada en Sereno, importada de un .ics o del calendario del iPhone */
@@ -219,6 +223,8 @@ export interface AreaTarget {
   hours: number;
   /** 'min': objetivo (al menos) · 'max': límite (como mucho) */
   kind: 'min' | 'max';
+  /** si se configuró como % del tiempo libre */
+  pct?: number;
 }
 
 export interface AppState {
@@ -230,6 +236,8 @@ export interface AppState {
   energy: Record<string, number>;
   /** minutos que no cupieron antes del deadline, por tarea */
   unplaced: Record<string, number>;
+  /** sesiones descartadas («hoy no, y no lo muevas»): cuentan para la semana pero no se recolocan */
+  skipped?: { taskId: string; date: string }[];
   /** gotas de agua: los puntos del juego (saldo actual) */
   drops: number;
   lastOpen?: string;
@@ -254,6 +262,8 @@ export interface AppState {
   palette?: PaletteId;
   /** objetivos (al menos) o límites (como mucho) de horas al mes por área de vida */
   areaTargets?: Partial<Record<LifeArea, AreaTarget>>;
+  /** preferencia elegida (equilibrio, más vida social…) */
+  areaPreset?: string;
   /** ya ha visto la explicación de cómo añadir cosas */
   seenAddHint?: boolean;
   /** ya ha visto (o saltado) el recorrido inicial */

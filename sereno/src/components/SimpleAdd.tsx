@@ -2,13 +2,32 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { AppState, CategoryId } from '../types';
 import { CATEGORIES, catById } from '../types';
 import type { NewTaskInput } from '../lib/scheduler';
-import { addDays, fmtDuration, fmtShort, minToHm, todayKey, weekday } from '../lib/time';
+import { addDays, fmtDuration, fmtShort, minToHm, monthEnd, todayKey, weekday } from '../lib/time';
 import { toDraft } from './QuickCapture';
 import { CatIcon, Icon, type IconName } from './Icons';
 import { DurationSelect, PossibleDays, PrefPicker, TimeSelect, prefToTask, type Pref } from './ui';
 
 /** Qué tipo de cosa es: lo detecto al escribir y se cambia de un toque */
 type Kind = 'una' | 'repite' | 'proyecto';
+export type Role = 'aspiracion' | 'banalidad' | 'obligacion';
+type PresetKey = 'libre' | 'banalidad' | 'obligacion' | 'proyecto' | 'reto';
+const presetKey = (p?: { kind: Kind; role?: Role }): PresetKey =>
+  !p ? 'libre' : p.role === 'banalidad' ? 'banalidad' : p.role === 'obligacion' ? 'obligacion' : p.kind === 'proyecto' ? 'proyecto' : 'reto';
+const PLACEHOLDER: Record<PresetKey, string> = {
+  libre: '¿Qué quieres apuntar?',
+  banalidad: '¿Qué te apetece hacer porque sí?',
+  obligacion: '¿Qué obligación tienes?',
+  proyecto: '¿Qué proyecto quieres sacar adelante?',
+  reto: '¿Qué reto quieres hacer?',
+};
+const EXAMPLES_BY: Partial<Record<PresetKey, string[]>> = {
+  banalidad: ['Jugar a la Play los findes', 'Ver una serie por las noches', 'Hacer puzles 2 veces por semana'],
+  obligacion: ['Llevar a los niños al cole de lunes a viernes a las 8:30', 'Clase de inglés los martes a las 19'],
+  proyecto: ['Montar la web de mi negocio 20 horas', 'Preparar el examen 40 horas'],
+  reto: ['Nadar 2 veces por semana', 'Correr lunes, miércoles y viernes', 'Leer 20 min cada día'],
+};
+const BANAL_RE = /videojuego|consola|play|serie|netflix|hbo|pel[ií]cula|cine|tele\b|youtube|redes|tiktok|instagram|puzle|puzzle|novela|c[oó]mic|jugar|siesta|tumbarme|no hacer nada/i;
+const DUTY_RE = /llevar|recoger|cole|colegio|guarder|turno|clase de|reuni[oó]n semanal|cuidar a/i;
 const KINDS: { id: Kind; icon: IconName; label: string; hint: string }[] = [
   { id: 'una', icon: 'calendar', label: 'Una vez', hint: 'Cita, recado, plan' },
   { id: 'repite', icon: 'flame', label: 'Se repite', hint: 'Clase, deporte, hábito' },
@@ -31,6 +50,11 @@ interface Form {
   category: CategoryId;
   detected?: CategoryId;
   kind: Kind;
+  /** para qué es: reto (te mejora), banalidad (porque sí) u obligación */
+  role: Role;
+  /** proyecto: cuándo empieza (null = ya) y ritmo si no tiene fecha */
+  startDate: string | null;
+  perWeek: number;
   /** una vez: qué día ('semana' = esta semana, sin día fijo) */
   day: 'hoy' | 'manana' | 'fecha' | 'semana';
   date: string;
@@ -86,6 +110,9 @@ export function detect(text: string, state: AppState, defaultDate?: string): For
     hours: project ? Math.max(2, Math.round(d.minutes / 60)) : 10,
     deadline: project && d.when === 'fecha' ? d.date : null,
     session: 60,
+    role: BANAL_RE.test(text) ? 'banalidad' : DUTY_RE.test(text) ? 'obligacion' : 'aspiracion',
+    startDate: null,
+    perWeek: 3,
     pref: 'cualquiera',
     from: 17 * 60,
     to: 20 * 60,
@@ -103,13 +130,14 @@ export function toInput(f: Form, today: string): NewTaskInput {
     if (f.at != null && f.day !== 'semana') return { ...base, kind: 'evento', totalMinutes: f.minutes, date, start: f.at };
     return { ...base, kind: 'flexible', totalMinutes: f.minutes, sessionMinutes: f.minutes, deadline: f.day === 'semana' ? sunday(today) : date, fixedStart: f.at ?? undefined };
   }
-  const when = f.at == null ? prefToTask(f.pref, f.from, f.to) : {};
+  // las banalidades, si no dices nada, mejor por la tarde
+  const when = f.at == null ? prefToTask(f.role === 'banalidad' && f.kind === 'repite' && f.pref === 'cualquiera' ? 'tarde' : f.pref, f.from, f.to) : {};
   if (f.kind === 'repite') {
     const days = f.days.length && f.days.length < 7 ? f.days : undefined;
-    if (f.perMonth) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerMonth: f.times, fixedStart: f.at ?? undefined, role: 'aspiracion', ...when };
+    if (f.perMonth) return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerMonth: f.times, fixedStart: f.at ?? undefined, role: f.role, ...when };
     // veces por semana + días en los que puede caer (si son tantos días como veces, son fijos)
     const times = days ? Math.min(f.times, days.length) : f.times;
-    return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerWeek: f.days.length === 7 && !days ? Math.min(7, f.times) : times, days, fixedStart: f.at ?? undefined, role: 'aspiracion', ...when };
+    return { ...base, kind: 'habito', totalMinutes: f.minutes, timesPerWeek: f.days.length === 7 && !days ? Math.min(7, f.times) : times, days, fixedStart: f.at ?? undefined, role: f.role, routine: f.role === 'obligacion' || undefined, ...when };
   }
   return {
     ...base,
@@ -120,6 +148,8 @@ export function toInput(f: Form, today: string): NewTaskInput {
     isProject: true,
     days: f.days.length && f.days.length < 7 ? f.days : undefined,
     role: 'aspiracion',
+    startDate: f.startDate ?? undefined,
+    perWeek: f.deadline ? undefined : f.perWeek,
     ...when,
   };
 }
@@ -172,19 +202,23 @@ export function SimpleAdd({
   state,
   initialText,
   defaultDate,
+  preset,
   onAdd,
   onClose,
 }: {
   state: AppState;
   initialText?: string;
   defaultDate?: string;
+  /** desde Proyectos: ya sabemos qué es (reto, banalidad, proyecto…) */
+  preset?: { kind: Kind; role?: Role };
   onAdd: (task: NewTaskInput, learned?: { title: string; category: CategoryId }) => string | undefined;
   onClose: () => void;
 }) {
   const today = todayKey();
   const [text, setText] = useState(initialText ?? '');
-  const [f, setF] = useState<Form | null>(() => (initialText ? detect(initialText, state, defaultDate) : null));
-  const [touched, setTouched] = useState<Partial<Form>>({});
+  const fixed: Partial<Form> = preset ? { kind: preset.kind, ...(preset.role ? { role: preset.role } : {}) } : {};
+  const [f, setF] = useState<Form | null>(() => (initialText ? { ...detect(initialText, state, defaultDate), ...fixed } : null));
+  const [touched, setTouched] = useState<Partial<Form>>(fixed);
   const [picking, setPicking] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const height = useVisibleHeight();
@@ -233,7 +267,7 @@ export function SimpleAdd({
                 setDone(null);
                 setText('');
                 setF(null);
-                setTouched({});
+                setTouched(fixed);
                 setTimeout(() => inputRef.current?.focus(), 50);
               }}
             >
@@ -254,7 +288,7 @@ export function SimpleAdd({
         <button className="icon-btn" onClick={onClose} aria-label="Cerrar">
           ✕
         </button>
-        <strong>Añadir</strong>
+        <strong>{preset?.role === 'banalidad' ? 'Añadir banalidad' : preset?.role === 'obligacion' ? 'Añadir roca' : preset?.kind === 'proyecto' ? 'Añadir proyecto' : preset?.kind === 'repite' ? 'Añadir reto' : 'Añadir'}</strong>
         <button className="add-top-go" disabled={!f?.title.trim()} onClick={add}>
           Añadir
         </button>
@@ -267,7 +301,7 @@ export function SimpleAdd({
           autoFocus
           enterKeyHint="done"
           value={text}
-          placeholder="¿Qué quieres apuntar?"
+          placeholder={PLACEHOLDER[presetKey(preset)]}
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
@@ -277,7 +311,7 @@ export function SimpleAdd({
         {!f && (
           <div className="sa-examples">
             <span className="muted small">Escríbelo como lo dirías. Por ejemplo:</span>
-            {EXAMPLES.map((e) => (
+            {(EXAMPLES_BY[presetKey(preset)] ?? EXAMPLES).map((e) => (
               <button key={e} className="sa-example" onClick={() => write(e)}>
                 {e}
               </button>
@@ -354,6 +388,21 @@ export function SimpleAdd({
 
               {f.kind === 'repite' && (
                 <>
+                  <p className="add-q">¿Qué es para ti?</p>
+                  <div className="role-pick">
+                    {(
+                      [
+                        ['aspiracion', 'Un reto', 'Para mejorar'],
+                        ['banalidad', 'Una banalidad', 'Porque sí, sin culpa'],
+                        ['obligacion', 'Una obligación', 'Toca sí o sí'],
+                      ] as [Role, string, string][]
+                    ).map(([v, l, h]) => (
+                      <button key={v} className={`role-opt ${v} ${f.role === v ? 'on' : ''}`} onClick={() => set({ role: v })}>
+                        <strong>{l}</strong>
+                        <small>{h}</small>
+                      </button>
+                    ))}
+                  </div>
                   <p className="add-q">¿Cuántas veces?</p>
                   <div className="chips">
                     {[1, 2, 3, 4, 5, 7].map((n) => (
@@ -411,6 +460,30 @@ export function SimpleAdd({
                       {f.deadline && f.deadline !== addDays(today, 30) && f.deadline !== sunday(addDays(today, 7)) ? fmtShort(f.deadline) : 'Fecha'}
                       <input type="date" aria-label="Fecha límite" min={today} value={f.deadline ?? addDays(today, 30)} onChange={(e) => e.target.value && set({ deadline: e.target.value })} />
                     </label>
+                  </div>
+                  {!f.deadline && (
+                    <>
+                      <p className="add-q">¿A qué ritmo?</p>
+                      <div className="chips">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button key={n} className={`chip ${f.perWeek === n ? 'on' : ''}`} onClick={() => set({ perWeek: n })}>
+                            {n} {n === 1 ? 'sesión' : 'sesiones'}/semana
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <p className="add-q">¿Cuándo empiezas?</p>
+                  <div className="chips">
+                    <button className={`chip ${!f.startDate ? 'on' : ''}`} onClick={() => set({ startDate: null })}>
+                      Ya
+                    </button>
+                    <button className={`chip ${f.startDate === addDays(sunday(today), 1) ? 'on' : ''}`} onClick={() => set({ startDate: addDays(sunday(today), 1) })}>
+                      La semana que viene
+                    </button>
+                    <button className={`chip ${f.startDate === addDays(monthEnd(today), 1) ? 'on' : ''}`} onClick={() => set({ startDate: addDays(monthEnd(today), 1) })}>
+                      El mes que viene
+                    </button>
                   </div>
                   <p className="add-q">Sesiones de</p>
                   <DurationSelect value={f.session} onChange={(session) => set({ session })} label="Cada sesión" />

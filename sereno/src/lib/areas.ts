@@ -1,6 +1,6 @@
 import type { AppState, LifeArea, AreaTarget } from '../types';
 import { AREA_IDS, areaOf } from './areaOf';
-import { workHours } from './scheduler';
+import { baseFreeMinutes, plannedMinutes, workHours } from './scheduler';
 import { addDays, monthEnd, todayKey } from './time';
 
 export { AREA_IDS, areaOf };
@@ -55,4 +55,52 @@ export function targetStatus(minutes: number, target?: AreaTarget, scale = 1): {
     return { pct, over, text: over ? `te pasas ${Math.round((minutes - goal) / 60)} h del límite` : `límite ${Math.round(goal / 60)} h` };
   }
   return { pct, over: false, text: `objetivo ${Math.round(goal / 60)} h` };
+}
+
+/** Áreas que se reparten tu tiempo libre (el trabajo es una roca: no entra en el %) */
+export const FREE_AREAS: LifeArea[] = ['proyectos', 'relaciones', 'salud', 'ocio', 'banalidades', 'hogar'];
+
+/** Preferencias de un toque: cómo repartir tu tiempo libre (en %) */
+export const PRESETS: { id: string; label: string; icon: string; pct: Partial<Record<LifeArea, number>> }[] = [
+  { id: 'equilibrio', label: 'Equilibrio', icon: 'balance', pct: { proyectos: 20, relaciones: 25, salud: 20, ocio: 15, banalidades: 10, hogar: 10 } },
+  { id: 'social', label: 'Más vida social', icon: 'familia', pct: { relaciones: 40, salud: 15, proyectos: 10, ocio: 15, banalidades: 10, hogar: 10 } },
+  { id: 'proyectos', label: 'Darle caña a mis proyectos', icon: 'proyectos', pct: { proyectos: 40, salud: 15, relaciones: 15, ocio: 10, banalidades: 10, hogar: 10 } },
+  { id: 'salud', label: 'Cuidarme más', icon: 'bienestar', pct: { salud: 35, relaciones: 20, proyectos: 15, ocio: 10, banalidades: 10, hogar: 10 } },
+  { id: 'disfrutar', label: 'Disfrutar más', icon: 'aficiones', pct: { ocio: 30, banalidades: 20, relaciones: 20, salud: 15, proyectos: 5, hogar: 10 } },
+];
+
+/** Tus obligaciones (rocas) de ese día, que tampoco son tiempo libre */
+function rockMinutes(state: AppState, date: string): number {
+  const rocks = new Set(state.tasks.filter((t) => t.role === 'obligacion').map((t) => t.id));
+  return state.sessions.filter((x) => x.date === date && rocks.has(x.taskId)).reduce((a, x) => a + x.duration, 0);
+}
+
+/** Horas libres de un mes entero (después de trabajo, comidas, rutinas y rocas) */
+export function monthFreeMinutes(state: AppState, month: string): number {
+  const p = state.profile;
+  if (!p) return 0;
+  const [from, to] = monthRange(month);
+  let total = 0;
+  for (let d = from; d <= to; d = addDays(d, 1)) total += Math.max(0, baseFreeMinutes(p, d) - rockMinutes(state, d));
+  return total;
+}
+
+/** Horas libres que quedan este mes (sin nada planificado) desde hoy */
+export function freeLeftThisMonth(state: AppState, today: string): number {
+  const p = state.profile;
+  if (!p) return 0;
+  let total = 0;
+  for (let d = today; d <= monthEnd(today); d = addDays(d, 1)) total += Math.max(0, baseFreeMinutes(p, d) - plannedMinutes(state.sessions, d));
+  return total;
+}
+
+/** % de tiempo libre → objetivos/límites en horas al mes */
+export function targetsFromPct(pct: Partial<Record<LifeArea, number>>, freeMinutes: number): Partial<Record<LifeArea, AreaTarget>> {
+  const out: Partial<Record<LifeArea, AreaTarget>> = {};
+  for (const a of FREE_AREAS) {
+    const v = pct[a];
+    if (!v) continue;
+    out[a] = { hours: Math.max(1, Math.round(((v / 100) * freeMinutes) / 60)), kind: a === 'banalidades' ? 'max' : 'min', pct: v };
+  }
+  return out;
 }

@@ -9915,3 +9915,229 @@ button.time-select {
   opacity: 0;
   cursor: pointer;
 }
+
+/* ================================================================ v24 */
+.move-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+.move-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  text-align: left;
+  color: var(--ink);
+}
+.move-opt > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.move-opt strong {
+  display: block;
+  font-size: 1rem;
+}
+.move-opt small {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.move-opt.main {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.move-opt.skip > svg {
+  color: var(--ink-3);
+}
+.back-link {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.step-row.done span {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+.section-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px;
+  border-radius: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--accent);
+  font-weight: 800;
+}
+.role-pick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.role-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  text-align: center;
+}
+.role-opt strong {
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+.role-opt small {
+  font-size: 0.68rem;
+  color: var(--ink-3);
+  line-height: 1.2;
+}
+.role-opt.on.aspiracion {
+  border-color: #3e8fc0;
+  background: color-mix(in srgb, #3e8fc0 12%, var(--surface));
+}
+.role-opt.on.banalidad {
+  border-color: #9c6ade;
+  background: color-mix(in srgb, #9c6ade 12%, var(--surface));
+}
+.role-opt.on.obligacion {
+  border-color: #6e7b8b;
+  background: color-mix(in srgb, #6e7b8b 14%, var(--surface));
+}
+.banal-item.open .added-item {
+  outline: 2px solid #9c6ade;
+}
+.banal-prefs {
+  padding: 4px 6px 12px;
+}
+.banal-prefs .reto-q {
+  margin-top: 10px;
+}
+.free-hours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.free-hours span {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+.free-hours b {
+  display: block;
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+.free-hours small {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+.preset svg {
+  color: var(--accent);
+}
+.preset.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.preset.on svg {
+  color: #fff;
+}
+.harmony-row {
+  padding: 6px 2px;
+}
+.hrow-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 0;
+}
+.pct-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.pct-stepper button {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.pct-stepper b {
+  min-width: 40px;
+  text-align: center;
+  font-size: 0.85rem;
+}
+.work-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.target-pct {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+.target-pct button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.target-pct span {
+  text-align: center;
+}
+.target-pct b {
+  display: block;
+  font-size: 1.6rem;
+}
+.target-pct small {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+/* que las teselas cortas de la semana también lleven texto */
+.wg:not(.single) .wg-ev span {
+  font-size: 0.52rem;
+}
