@@ -363,7 +363,8 @@
       {%- if s.how_text != blank or cfg_desc != blank -%}
         <details class="accordion pdesc__merged">
           <summary>Descripción y cómo trabajamos</summary>
-          <div class="accordion__content rte">{{ cfg_desc }}{{ s.how_text }}</div>
+          {%- comment -%} En las fichas, solo la descripción del producto (si tiene); si no, el texto general (no se repiten) {%- endcomment -%}
+          <div class="accordion__content rte">{% if cfg_desc != blank %}{{ cfg_desc }}{% else %}{{ s.how_text }}{% endif %}</div>
         </details>
       {%- endif -%}
     </div>
