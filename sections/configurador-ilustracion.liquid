@@ -26,6 +26,11 @@
   if settings.welcome_bf and settings.welcome_end != blank
     assign w_bf = true
   endif
+  assign w_name = settings.promo_name | default: 'Black Friday'
+  assign w_xmas = false
+  if w_bf and settings.promo_style == 'xmas'
+    assign w_xmas = true
+  endif
   if customer and customer.orders_count > 0 and w_bf == false
     assign w_ok = false
   endif
@@ -75,7 +80,7 @@
     <script type="application/ld+json">{{ product | structured_data }}</script>
   {%- endif -%}
 {%- endif -%}
-<section class="cfg section{% if s.embedded %} cfg--embedded{% endif %}" id="{{ s.anchor | default: 'configurador' }}" data-cfg>
+<section class="cfg section{% if s.embedded %} cfg--embedded{% endif %}{% if w_xmas %} cfg--xmas{% endif %}" id="{{ s.anchor | default: 'configurador' }}" data-cfg>
   <div class="page-width">
     <header class="cfg__head">
       {%- if pack_mode -%}
@@ -103,6 +108,13 @@
       {%- if cfg_h1 != s.title -%}<p class="cfg__kicker">{{ s.title }}</p>{%- endif -%}
       <h1 class="cfg__title">{{ cfg_h1 }}</h1>
       {%- if cfg_sub != blank -%}<p class="cfg__subtitle">{{ cfg_sub }}</p>{%- endif -%}
+      {%- endif -%}
+      {%- if w_bf and w_ok and settings.promo_banner != blank -%}
+        {%- comment -%} Banner pequeño de la promoción (p. ej. Navidad) con cuenta atrás; desaparece solo tras el «Último día» {%- endcomment -%}
+        <p class="cfg__promo{% if w_xmas %} cfg__promo--xmas{% endif %}" data-cfg-promo data-end="{{ settings.welcome_end | strip }}">
+          <span class="cfg__promo-text">{{ settings.promo_banner }}</span>
+          <span class="cfg__promo-timer" data-cfg-promo-timer></span>
+        </p>
       {%- endif -%}
       <p class="cfg__see"{% if pack_mode or s.embedded %} style="display:none"{% endif %}>Ver ejemplos:</p>
       <div class="cfg__types" role="tablist" aria-label="Tipos de ilustración"{% if pack_mode or s.embedded %} style="display:none"{% endif %}>
@@ -270,13 +282,13 @@
           </div>
           {%- if w_ok and w_code != blank -%}
             {%- comment -%} Regalo de bienvenida dentro de la tarjeta (sin ventana): casilla que activa el descuento y enseña cuánto se ahorra {%- endcomment -%}
-            <div class="cfg-gift{% if w_bf %} cfg-gift--bf{% endif %}" data-cfg-gift data-code="{{ w_code | escape }}" data-percent="{{ w_pct }}" data-key="{{ w_key }}"{% if w_bf %} data-bf data-end="{{ settings.welcome_end | strip }}"{% endif %} hidden>
+            <div class="cfg-gift{% if w_bf %} cfg-gift--bf{% endif %}{% if w_xmas %} cfg-gift--xmas{% endif %}" data-cfg-gift data-code="{{ w_code | escape }}" data-percent="{{ w_pct }}" data-key="{{ w_key }}"{% if w_bf %} data-bf data-end="{{ settings.welcome_end | strip }}" data-name="{{ w_name | escape }}" data-by="{{ settings.promo_deliver_by | strip }}"{% endif %} hidden>
               <label class="cfg-gift__ticket">
                 <input type="checkbox" class="cfg-gift__input" data-gift-check>
                 <span class="cfg-gift__box" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
                 <span class="cfg-gift__body">
                   {%- if w_bf -%}
-                    <span class="cfg-gift__kicker"><i class="cfg-gift__live" aria-hidden="true"></i>Black Friday · hasta el {{ settings.welcome_end | date: '%-d/%-m' }}</span>
+                    <span class="cfg-gift__kicker"><i class="cfg-gift__live" aria-hidden="true"></i>{{ w_name }} · hasta el {{ settings.welcome_end | date: '%-d/%-m' }}</span>
                     <span class="cfg-gift__title" data-gift-title>−{{ w_pct }}&nbsp;% en tu ilustración</span>
                   {%- else -%}
                     <span class="cfg-gift__kicker">🎁 Regalo de bienvenida</span>
@@ -797,6 +809,20 @@
   .cfg__guarantee-text { font-size: 13.5px; line-height: 1.45; margin-top: 4px !important; }
   .cfg__seal { width: 34px; height: 34px; box-shadow: 0 0 0 3px #fff, 0 0 0 4px #b9d6b2; }
   .cfg__seal svg { width: 18px; height: 18px; }
+  /* Promoción con estilo Navidad (ajuste promo_style = xmas): mismo cupón compacto en verde, rojo y dorado */
+  .cfg-gift--xmas .cfg-gift__ticket, .cfg-gift--xmas.is-on .cfg-gift__ticket { background: radial-gradient(120% 140% at 100% 0%, #2b5a40 0%, #173d2c 55%, #0f2a1e 100%); border-color: #e3c46e; box-shadow: 0 4px 14px rgba(15,42,30,.22); }
+  .cfg-gift--xmas .cfg-gift__ticket::before, .cfg-gift--xmas .cfg-gift__ticket::after { border-color: #e3c46e; }
+  .cfg-gift--xmas .cfg-gift__stamp, .cfg-gift--xmas.is-on .cfg-gift__stamp { background: linear-gradient(135deg, #d9473a, #a32a20); color: #fff; box-shadow: 0 0 0 2px #173d2c, 0 0 0 3px #e3c46e; }
+  .cfg-gift--xmas .cfg-gift__kicker, .cfg-gift--xmas.is-on .cfg-gift__kicker { color: #f0d68a; }
+  .cfg-gift--xmas .cfg-gift__live { background: #ff6b5a; }
+  .cfg-gift--xmas .cfg-gift__timer b { background: rgba(255,255,255,.1); color: #fff; }
+  .cfg--xmas .cfg__off.is-bf { background: #173d2c !important; color: #f0d68a !important; border-color: #e3c46e; }
+  /* Banner de la promoción bajo el subtítulo */
+  .cfg__promo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; width: fit-content; max-width: 100%; margin: -6px auto 18px; padding: 7px 14px; border-radius: 999px; background: #15110d; color: #f2d16b; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center; }
+  .cfg__promo--xmas { background: linear-gradient(135deg, #173d2c, #0f2a1e); color: #fff; box-shadow: 0 0 0 1px #e3c46e inset; }
+  .cfg__promo-timer { font-variant-numeric: tabular-nums; color: #f0d68a; font-weight: 700; white-space: nowrap; }
+  .cfg__promo-timer:empty { display: none; }
+  @media (max-width: 600px) { .cfg__promo { font-size: 13px; padding: 6px 12px; border-radius: 14px; } }
   @keyframes cfgGiftPulseBf { 0%, 100% { box-shadow: 0 0 0 0 rgba(242,209,107,.55); } 50% { box-shadow: 0 0 0 8px rgba(242,209,107,0); } }
   @keyframes cfgGiftLive { 0% { box-shadow: 0 0 0 0 rgba(255,90,60,.7); } 100% { box-shadow: 0 0 0 9px rgba(255,90,60,0); } }
   @keyframes cfgGiftPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(176,138,62,.45); } 50% { box-shadow: 0 0 0 7px rgba(176,138,62,0); } }
@@ -902,6 +928,7 @@
   const W_PCT = (giftBox && +giftBox.dataset.percent) || 10;
   const W_BF = !!(giftBox && giftBox.hasAttribute('data-bf'));
   const W_END = W_BF ? new Date(giftBox.dataset.end + 'T23:59:59+01:00').getTime() : 0;
+  const W_NAME = (giftBox && giftBox.dataset.name) || 'Black Friday';
   const readWelcome = () => { try { const w = JSON.parse(localStorage.getItem(W_KEY)) || {}; return w.status === 'accepted' && w.expires > Date.now(); } catch (e) { return false; } };
   // Black Friday: el cupón ya sale marcado (se guarda el estado; el código se añade a la cesta al comprar)
   if (W_BF && Date.now() < W_END && !readWelcome()) {
@@ -964,7 +991,7 @@
     totalEl.textContent = v ? fmt(now) : '—';
     const pct = before > now ? Math.round((1 - now / before) * 100) : 0;
     oldEl.hidden = !pct; oldEl.textContent = pct ? fmt(before) : '';
-    offEl.hidden = !pct; offEl.textContent = pct ? (welcomeOn && W_BF ? 'Black Friday −' + pct + ' %' : '−' + pct + ' %') : '';
+    offEl.hidden = !pct; offEl.textContent = pct ? (welcomeOn && W_BF ? W_NAME + ' −' + pct + ' %' : '−' + pct + ' %') : '';
     offEl.classList.toggle('is-bf', !!pct && welcomeOn && W_BF);
     totalEl.closest('.cfg__total').classList.toggle('has-discount', !!pct);
     // Klarna (bloque de app bajo el total): plazos calculados con el total de la selección.
@@ -990,7 +1017,7 @@
       const wp = +gEl.dataset.percent || 10, full = v ? v.price : 0, disc = Math.round(full * (100 - wp) / 100);
       const priceEl = gEl.querySelector('[data-gift-price]'), titleEl = gEl.querySelector('[data-gift-title]'), smallEl = gEl.querySelector('[data-gift-small]');
       if (W_BF) {
-        if (welcomeOn) titleEl.innerHTML = '¡Black Friday aplicado!' + (v ? '<span class="cfg-gift__save">Te ahorras <b>' + fmt(full - disc) + '</b></span>' : '');
+        if (welcomeOn) titleEl.innerHTML = '¡Descuento de ' + W_NAME + ' aplicado!' + (v ? '<span class="cfg-gift__save">Te ahorras <b>' + fmt(full - disc) + '</b></span>' : '');
         else titleEl.textContent = '−' + wp + ' % en tu ilustración';
         priceEl.innerHTML = !welcomeOn && v ? 'Pagas <b>' + fmt(disc) + '</b> en lugar de <s>' + fmt(full) + '</s>' : '';
         smallEl.textContent = welcomeOn ? 'Ya está descontado en tu total y en tu cesta' : 'Marca la casilla y se aplica solo, sin códigos';
@@ -1070,6 +1097,19 @@
   });
   later.addEventListener('change', () => { drop.hidden = later.checked; $('[data-cfg-date-note]').hidden = !later.checked; $('[data-cfg-later-note]').hidden = !later.checked; });
 
+  // Banner de la promoción: cuenta atrás corta hasta el final del último día
+  const promoEl = $('[data-cfg-promo]');
+  if (promoEl) {
+    const pEnd = new Date(promoEl.dataset.end + 'T23:59:59+01:00').getTime(), pt = promoEl.querySelector('[data-cfg-promo-timer]');
+    const ptick = () => {
+      const ms = pEnd - Date.now();
+      if (!(ms > 0)) { promoEl.remove(); clearInterval(pid); return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, mi = Math.floor(ms / 6e4) % 60;
+      pt.textContent = '⏳ ' + (d ? d + 'd ' : '') + h + 'h ' + String(mi).padStart(2, '0') + 'm';
+    };
+    const pid = setInterval(ptick, 30000); ptick();
+  }
+
   // Fecha estimada (10-15 días)
   (() => {
     const d1 = new Date(), d2 = new Date(); d1.setDate(d1.getDate() + 10); d2.setDate(d2.getDate() + 15);
@@ -1078,6 +1118,17 @@
     el.textContent = d1.getMonth() === d2.getMonth() ? `del ${d1.getDate()} al ${d2.getDate()} de ${m(d2)}` : `del ${d1.getDate()} de ${m(d1)} al ${d2.getDate()} de ${m(d2)}`;
     const f = (d) => d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     el.dataset.rango = f(d1) + ' - ' + f(d2);
+    // Promoción con entrega garantizada (p. ej. Navidad): mientras dura, la fecha no pasa de «promo_deliver_by»
+    const gb = $('[data-cfg-gift]');
+    if (gb && gb.dataset.by && W_END && Date.now() < W_END) {
+      const [by, bm, bd] = gb.dataset.by.split('-').map(Number);
+      const lim = new Date(by, bm - 1, bd);
+      if (by && d2 > lim) {
+        const nx = new Date(by, bm - 1, bd + 1);
+        el.textContent = 'antes del ' + nx.getDate() + ' de ' + m(nx);
+        el.dataset.rango = 'Antes del ' + f(nx);
+      }
+    }
     // Aviso temporal (p. ej. vacaciones): hasta «away_until» las entregas empiezan en «away_from»
     const away = $('[data-cfg-away]');
     if (away) {

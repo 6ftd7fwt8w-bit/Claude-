@@ -322,6 +322,35 @@
         "info": "El código es para todas (no solo la primera compra), dura hasta el «Último día» y el configurador lo enseña con estilo Black Friday y cuenta atrás."
       },
       {
+        "type": "text",
+        "id": "promo_name",
+        "label": "Nombre de la promoción",
+        "default": "Black Friday",
+        "info": "Con el modo promoción: sale en el cupón, el total y el carrito (p. ej. «Navidad»)."
+      },
+      {
+        "type": "select",
+        "id": "promo_style",
+        "label": "Estilo de la promoción",
+        "default": "bf",
+        "options": [
+          { "value": "bf", "label": "Negro y dorado (Black Friday)" },
+          { "value": "xmas", "label": "Navidad (verde, rojo y dorado)" }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "promo_banner",
+        "label": "Banner bajo el título del configurador",
+        "info": "Texto corto con cuenta atrás hasta el «Último día». Vacío = sin banner."
+      },
+      {
+        "type": "text",
+        "id": "promo_deliver_by",
+        "label": "Entrega garantizada antes de (AAAA-MM-DD)",
+        "info": "Mientras dura la promoción, la entrega estimada del configurador no pasa de esta fecha (p. ej. 2026-12-23)."
+      },
+      {
         "type": "header",
         "content": "Descuento en sets de 3 láminas"
       },

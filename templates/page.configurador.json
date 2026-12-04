@@ -3,6 +3,17 @@
     "main": {
       "type": "configurador-ilustracion",
       "blocks": {
+        "navidad": {
+          "type": "tipo",
+          "settings": {
+            "label": "Navidad",
+            "product": "ilustracion-navidena",
+            "count_fixed": "",
+            "count_default": "2",
+            "match": "ilustracion-navidena",
+            "generic": true
+          }
+        },
         "pareja": {
           "type": "tipo",
           "settings": {
@@ -95,6 +106,7 @@
         }
       },
       "block_order": [
+        "navidad",
         "pareja",
         "familia",
         "fallera",

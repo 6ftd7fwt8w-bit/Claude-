@@ -1,9 +1,11 @@
 {%- assign ann_today = 'now' | date: '%Y%m%d' | plus: 0 -%}
 {%- comment -%} Si hay un anuncio «Black Friday» vigente, toda la barra va en negro y dorado {%- endcomment -%}
 {%- assign ann_bf = false -%}
+{%- assign ann_xmas = false -%}
 {%- for block in section.blocks -%}
-  {%- if block.settings.bf -%}
+  {%- if block.settings.bf or block.settings.xmas -%}
     {%- assign ann_bf = true -%}
+    {%- assign ann_xmas = block.settings.xmas -%}
     {%- if block.settings.until != blank -%}
       {%- assign ann_last = block.settings.until | remove: '-' | plus: 0 -%}
       {%- if ann_today > ann_last -%}{%- assign ann_bf = false -%}{%- endif -%}
@@ -11,7 +13,7 @@
     {%- if ann_bf -%}{%- break -%}{%- endif -%}
   {%- endif -%}
 {%- endfor -%}
-<div class="announcement{% if ann_bf %} announcement--bf{% endif %}" style="--announcement-bg: {{ section.settings.bg }}; --announcement-fg: {{ section.settings.fg }};">
+<div class="announcement{% if ann_bf %} announcement--bf{% endif %}{% if ann_bf and ann_xmas %} announcement--xmas{% endif %}" style="--announcement-bg: {{ section.settings.bg }}; --announcement-fg: {{ section.settings.fg }};">
   <div class="announcement__track" data-announcement>
     {%- assign ann_first = true -%}
     {%- for block in section.blocks -%}
@@ -20,7 +22,7 @@
         {%- assign ann_last = block.settings.until | remove: '-' | plus: 0 -%}
         {%- if ann_today > ann_last -%}{%- continue -%}{%- endif -%}
       {%- endif -%}
-      <p class="announcement__item{% if ann_first %} is-active{% endif %}{% if block.settings.urgent %} announcement__item--urgent{% endif %}{% if block.settings.bf %} announcement__item--bf{% endif %}{% if block.settings.pill %} announcement__item--pill{% endif %}" {{ block.shopify_attributes }}>
+      <p class="announcement__item{% if ann_first %} is-active{% endif %}{% if block.settings.urgent %} announcement__item--urgent{% endif %}{% if block.settings.bf or block.settings.xmas %} announcement__item--bf{% endif %}{% if block.settings.pill %} announcement__item--pill{% endif %}" {{ block.shopify_attributes }}>
         {%- if block.settings.pill -%}<span class="announcement__pill">{%- endif -%}
         {%- if block.settings.link != blank -%}
           <a href="{{ block.settings.link }}">{{ block.settings.text }}</a>
@@ -42,6 +44,9 @@
   .announcement__pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: #231F1C; color: #fff; font-weight: 700; letter-spacing: .06em; line-height: 1.4; }
   .announcement--bf .announcement__pill { background: #fff; color: #0d0b09; }
   .announcement__item--pill a { text-decoration: none; }
+  .announcement--xmas { background: linear-gradient(90deg, #0f2a1e, #173d2c 50%, #0f2a1e); border-bottom-color: #2b5a40; }
+  .announcement--xmas .announcement__item--bf { color: #f0d68a; }
+  .announcement--xmas .announcement__pill { background: #fff; color: #173d2c; }
 </style>
 
 {% schema %}
@@ -63,7 +68,8 @@
         { "type": "text", "id": "until", "label": "Mostrar hasta (AAAA-MM-DD)", "info": "Opcional. Al día siguiente el anuncio se oculta solo." },
         { "type": "checkbox", "id": "urgent", "label": "Destacar (oferta con fecha límite)", "default": false },
         { "type": "checkbox", "id": "pill", "label": "Resaltar en una etiqueta", "default": false, "info": "Para mensajes clave como el envío gratis." },
-        { "type": "checkbox", "id": "bf", "label": "Estilo Black Friday", "default": false, "info": "Mientras este anuncio esté vigente, toda la barra sale en negro y dorado." }
+        { "type": "checkbox", "id": "bf", "label": "Estilo Black Friday", "default": false, "info": "Mientras este anuncio esté vigente, toda la barra sale en negro y dorado." },
+        { "type": "checkbox", "id": "xmas", "label": "Estilo Navidad", "default": false, "info": "Mientras este anuncio esté vigente, toda la barra sale en verde y dorado." }
       ]
     }
   ],

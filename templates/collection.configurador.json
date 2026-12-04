@@ -12,6 +12,17 @@
     "main": {
       "type": "configurador-ilustracion",
       "blocks": {
+        "navidad": {
+          "type": "tipo",
+          "settings": {
+            "label": "Navidad",
+            "product": "ilustracion-navidena",
+            "count_fixed": "",
+            "count_default": "2",
+            "match": "ilustracion-navidena",
+            "generic": true
+          }
+        },
         "klarna_on_site_messaging_app_block_Tg96Xg": {
           "type": "shopify://apps/klarna-on-site-messaging/blocks/app-block/b95936a9-74b6-4a95-8103-6a1b6459c25e",
           "settings": {
@@ -123,6 +134,7 @@
         }
       },
       "block_order": [
+        "navidad",
         "klarna_on_site_messaging_app_block_Tg96Xg",
         "pareja",
         "familia",

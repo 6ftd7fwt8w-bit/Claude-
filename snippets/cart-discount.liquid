@@ -40,7 +40,7 @@
           <span><b>Black Friday</b> −{{ settings.pack_percent }}&nbsp;% en tu set de 3 láminas</span>
         {%- elsif c == w_code -%}
           {%- if settings.welcome_bf -%}
-            <span><b>Black Friday</b> −{{ settings.welcome_percent }}&nbsp;% aplicado · hasta el {{ settings.welcome_end | date: '%-d/%-m' }}</span>
+            <span><b>{{ settings.promo_name | default: 'Black Friday' }}</b> −{{ settings.welcome_percent }}&nbsp;% aplicado · hasta el {{ settings.welcome_end | date: '%-d/%-m' }}</span>
           {%- else -%}
             <span>Descuento de bienvenida del {{ settings.welcome_percent | default: 10 }}&nbsp;% · <b>válido durante 24&nbsp;h</b></span>
           {%- endif -%}

@@ -9,6 +9,16 @@
         "fg": "#231F1C"
       },
       "blocks": {
+        "announcement_navidad": {
+          "type": "announcement",
+          "settings": {
+            "text": "🎄 NAVIDAD −10 % hasta el 13/12 · Llega antes de Nochebuena",
+            "link": "/discount/NAVIDAD10?redirect=/collections/laminas-personalizadas",
+            "until": "2026-12-13",
+            "urgent": true,
+            "xmas": true
+          }
+        },
         "announcement_bf": {
           "type": "announcement",
           "settings": {
@@ -38,6 +48,7 @@
         }
       },
       "block_order": [
+        "announcement_navidad",
         "announcement_bf",
         "announcement_bf_sets",
         "announcement_1"
