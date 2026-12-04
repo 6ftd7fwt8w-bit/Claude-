@@ -9,6 +9,7 @@
 ## Textos
 - No decir «hasta 3 ajustes/cambios»: usar «Lo revisamos contigo para que quede perfecto» (cambiado en las descripciones, paso 3 de «Cómo funciona» y FAQ de lienzos; sigue en las condiciones del servicio, que hay que editar a mano). Excepción pedida por la dueña (14/10): en el configurador, «Cómo funciona» paso 3 y «Descripción y cómo trabajamos» dicen «hasta 3 cambios incluidos».
 - No decir "trazo a trazo" ni "la dibujamos nosotras" (usamos varias herramientas).
+- 4/12: quitada la frase «Diseñamos, imprimimos, enmarcamos y montamos cada pedido a mano, cuidando cada detalle.» del texto general (how_text) de page.configurador, collection.configurador, product.simplif-v2, product.packs-regalo y page.lienzos-fallera (borrador «sin «a mano»» 192697106505). Descripciones de producto: sin el título «Descripción y cómo trabajamos», sin «Asegúrate de marcar “combinar varias fotos”» (→ «Súbelas todas…») y con «papel artístico verjurado de 300 g».
 - Lo que sí hacen a mano: diseñar las ilustraciones, imprimir, enmarcar y montar los packs regalo (telas, ramitos).
 - Papel: «papel artístico verjurado 300 g» (no decir algodón en las láminas). Lienzo: tela 100 % algodón con tinta ecológica, bastidor de madera de 2 cm, listo para colgar.
 
@@ -37,7 +38,7 @@
 - 16/11 (borrador «descuento integrado»): en el CONFIGURADOR ya no hay ventana flotante. Dentro de la tarjeta del precio, entre «Revisión incluida» y el Total, va un cupón (data-cfg-gift, borde dorado discontinuo, sello «−10 %»): casilla «Activa tu 10 % en tu primera ilustración · Pagas X en lugar de Y · Un clic y se aplica solo, sin códigos · válido 24 h». Al marcarla llama a vivaWelcome.activate (24 h + HOLA10 en la cesta), el total pasa a tachado + precio verde con animación y el cupón se pone verde: «¡Regalo activado! Te ahorras X · válido hasta hoy/mañana a las HH:MM». Se oculta si status «purchased» o la clienta tiene pedidos; «No, gracias» ya no existe aquí. El formulario antiguo (vlh-formulario-personalizado) sigue con su aviso.
 - Carrito: línea dorada «Descuento de bienvenida del 10 % · válido durante 24 h», desglose (importe, «Te ahorras X en este pedido · si finalizas el pedido antes de 24 h», envío gratis) y total. Sin campo de código (está en el checkout), sin cuenta atrás ni oferta cruzada.
 
-## Navidad 2026 (4/12, borrador «Viva Galería – Navidad» 192696614985)
+## Navidad 2026 (4/12, «Viva Galería – Navidad» 192696614985, PUBLICADO 4/12)
 - Producto «Ilustración navideña» (16008455356489, handle ilustracion-navidena, ACTIVE, plantilla simplif-v2, colección laminas-personalizadas): mismas 140 variantes y precios que el general (Tamaño · Número de personas · Presentación). Descripción vacía (la rellena la dueña). El configurador sigue comprando el producto general; el tipo «Navidad» solo pone las fotos.
 - Bloque tipo «navidad» PRIMERO (preseleccionado) en product.simplif-v2, collection.configurador y page.configurador (count_default 2, match ilustracion-navidena).
 - Código NAVIDAD10 (DiscountCodeNode 2283409080393): 10 % en laminas-personalizadas, todas las clientas, 4/12 → 13/12 23:59 Madrid, combinable con producto y envío. Sustituye a Black Friday: welcome_code NAVIDAD10, percent 10, welcome_end 2026-12-13, welcome_bf (modo promoción).
