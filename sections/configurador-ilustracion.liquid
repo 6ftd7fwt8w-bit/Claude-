@@ -447,6 +447,8 @@
       "start": {{ start_type }},
       "startTipo": {{ s.start_tipo | json }},
       "startFinish": {{ s.start_finish | json }},
+      {%- comment -%} ?variant=… (anuncios de Google Shopping / catálogo de Facebook): opciones de esa variante para preseleccionarla {%- endcomment -%}
+      "sel": {% if s.mode == 'product' and product and product.selected_variant %}{"names": {{ product.options | json }}, "values": {{ product.selected_variant.options | json }}}{% else %}null{% endif %},
       "pack": {% if pack_mode %}{"name": {{ pack_name | json }}, "images": [{%- for m in product.media -%}{%- if m.preview_image -%}{%- unless forloop.first -%},{%- endunless -%}{"src": {{ m.preview_image | image_url: width: 1100 | json }}, "thumb": {{ m.preview_image | image_url: width: 180 | json }}, "alt": {{ m.alt | default: pack_name | json }}}{%- endif -%}{%- endfor -%}]}{% else %}null{% endif %},
       "locale": {{ request.locale.iso_code | json }}
     }
@@ -932,7 +934,7 @@
   const W_NAME = (giftBox && giftBox.dataset.name) || 'Black Friday';
   const readWelcome = () => { try { const w = JSON.parse(localStorage.getItem(W_KEY)) || {}; return w.status === 'accepted' && w.expires > Date.now(); } catch (e) { return false; } };
   // Black Friday: el cupón ya sale marcado (se guarda el estado; el código se añade a la cesta al comprar)
-  if (W_BF && Date.now() < W_END && !readWelcome()) {
+  if (W_BF && Date.now() < W_END && !readWelcome() && !/[?&]variant=/.test(location.search)) {
     try { localStorage.setItem(W_KEY, JSON.stringify({ status: 'accepted', at: Date.now(), expires: W_END, code: giftBox.dataset.code })); } catch (e) {}
   }
   const paint = () => {
@@ -1209,6 +1211,17 @@
   const szk = SIZES[st.finish].find((z) => z.toUpperCase() === tam.toUpperCase() || z.replace('Lienzo ', '') === tam);
   if (szk) st.size = szk;
   if (data.pack) { st.finish = 'regalo'; st.pack = data.pack.name; st.count = '2'; if (st.pack === 'Pack Valentina') st.size = 'A3'; }
+  // Enlace con ?variant= (anuncios de Shopping, catálogos): se preselecciona esa variante para que el total coincida con el precio del anuncio
+  if (data.sel && !data.pack) {
+    const opt = (re) => { const i = data.sel.names.findIndex((n) => re.test(n)); return i > -1 ? String(data.sel.values[i]) : ''; };
+    const pres = opt(/presentaci/i), sz = opt(/tamaño/i), cnt = opt(/^número/i);
+    if (pres === 'Lienzo en bastidor') st.finish = 'lienzo';
+    else if (/^Enmarcada · /.test(pres)) { st.finish = 'marco'; st.color = pres.replace('Enmarcada · ', ''); }
+    else if (/^Pack (Regalo|Valentina) · /.test(pres)) { st.finish = 'regalo'; st.pack = pres.split(' · ')[0]; st.color = pres.split(' · ')[1]; }
+    else if (pres === 'Solo lámina') st.finish = 'lamina';
+    const z = SIZES[st.finish].find((x) => sz.indexOf(x) === 0); if (z) st.size = z;
+    const k = Object.keys(P).find((x) => P[x] === cnt) || Object.keys(M).find((x) => M[x] === cnt); if (k) st.count = k;
+  }
   paintGallery(); paint();
 })();
 </script>
